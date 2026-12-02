@@ -23,6 +23,7 @@ Throughput corpus: fixed 64 MiB generated deterministically in memory by `term-b
 (`bench/src/corpus.rs`), mixing ASCII, SGR (Select Graphic Rendition) color runs, Unicode
 and wide characters; its FNV-1a checksum is committed in the source and checked before every
 full run (amended in T7: a committed checksum pins the bytes without storing a 64 MiB file).
+Latency: 1000 synthetic key events, echoed by a minimal child process.
 Every numeric key is required; a missing or non-numeric key fails the check.
 
 **Diagnostic keys (added during T7, optional for the gate).** On Windows the first run showed
