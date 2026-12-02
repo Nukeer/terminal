@@ -31,7 +31,9 @@ None — this is the first screen; the catalogue starts here.
 ## Accessibility (not a final step)
 
 - [x] Window title reflects the shell-set title (OSC 0/2) or the shell name
-- [x] Keyboard only: every function in this cycle is reachable by keyboard
+- [ ] Keyboard only: every function in this cycle is reachable by keyboard — **not met**
+  (cycle 001 review): typing, paste and scrollback are, but selection is mouse-only, so
+  copy is not reachable from the keyboard. Keyboard selection mode is a cycle 2 item.
 - [x] Contrast: default scheme text/background ratio ≥ 7:1
 - [ ] Screen reader support (UI Automation / AT-SPI / NSAccessibility) — deferred to a later
   cycle; recorded as a known gap, not silently skipped

@@ -306,6 +306,14 @@ impl Terminal {
                 sys::GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES,
                 (&raw const lines).cast(),
             ))?;
+            // The library also caps history at 10,000 bytes by default (about one page), which
+            // would silently override the line limit. The line limit is the user's setting.
+            let unlimited = usize::MAX;
+            check(sys::ghostty_terminal_set(
+                t.term,
+                sys::GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES,
+                (&raw const unlimited).cast(),
+            ))?;
             let userdata: *mut PtyReplies = &mut *t.replies;
             check(sys::ghostty_terminal_set(
                 t.term,

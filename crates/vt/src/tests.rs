@@ -182,3 +182,32 @@ fn osc_title_is_readable() {
     t.feed(b"\x1b]2;hello title\x07");
     assert_eq!(t.title(), "hello title");
 }
+
+#[test]
+fn deep_scrollback_follows_the_line_limit_not_a_byte_cap() {
+    // 20,000 full-width lines are megabytes of history: far beyond the library's default
+    // 10,000-byte cap, well inside a 50,000-line setting.
+    let mut t = Terminal::new(80, 5, 50_000).unwrap();
+    let pad = "x".repeat(70);
+    for i in 0..20_000 {
+        t.feed(format!("L{i:05}{pad}\r\n").as_bytes());
+    }
+    t.scroll_viewport(-19_000).unwrap();
+    let top = line(&mut t, 0);
+    assert!(top.starts_with("L00996"), "scrolled 19,000 up, saw {top:?}");
+}
+
+#[test]
+fn invalidate_makes_the_next_snapshot_full() {
+    let mut t = term();
+    t.feed(b"abc");
+    let mut g = GridSnapshot::default();
+    t.snapshot(&mut g).unwrap();
+    assert!(t.snapshot(&mut g).unwrap().is_empty(), "nothing changed");
+    t.invalidate();
+    let d = t.snapshot(&mut g).unwrap();
+    assert!(
+        d.full,
+        "invalidate must force a full snapshot (notice dismissal relies on it)"
+    );
+}

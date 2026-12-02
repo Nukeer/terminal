@@ -49,13 +49,18 @@ command -v "$ZIG" >/dev/null || { echo "✗ zig not found (set ZIG=<path> or put
 zig_version="$("$ZIG" version)"
 [[ "$zig_version" == 0.17.* ]] || { echo "✗ zig $zig_version found; libghostty-vt $VERSION needs 0.17.x" >&2; exit 1; }
 
+# sha256sum on Linux and Git Bash; shasum on macOS.
+sha256_check() {
+  if command -v sha256sum >/dev/null; then sha256sum -c --quiet -; else shasum -a 256 -c --quiet -; fi
+}
+
 fetch() { # url sha256 dest
   local url="$1" sha="$2" file="$3"
   if [[ ! -f "$file" ]]; then
     curl -fsSL --retry 3 -o "$file.part" "$url"
     mv "$file.part" "$file"
   fi
-  echo "$sha  $file" | sha256sum -c --quiet - || { rm -f "$file"; echo "✗ checksum mismatch: $url" >&2; exit 1; }
+  echo "$sha  $file" | sha256_check || { rm -f "$file"; echo "✗ checksum mismatch: $url" >&2; exit 1; }
 }
 
 mkdir -p "$DEST_BASE"
@@ -71,5 +76,5 @@ tar -xzf "$deps" -C "$work/deps" --strip-components=1
 
 (cd "$work" && ZIG_GLOBAL_CACHE_DIR="$work/.zig-cache-global" \
   "$ZIG" build --prefix "$dest" --system "$work/deps" \
-    -Doptimize=ReleaseFast -Dcpu=baseline "${target_flag[@]}")
+    -Doptimize=ReleaseFast -Dcpu=baseline ${target_flag[@]+"${target_flag[@]}"})
 echo "✓ libghostty-vt $VERSION built for $os under ${dest#"$ROOT"/}"

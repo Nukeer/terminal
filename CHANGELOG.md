@@ -27,7 +27,21 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - CI (Continuous Integration) matrix on Windows, Linux and macOS: format, build, clippy,
   tests, benchmark schema check.
 
+### Fixed (cycle 001 review and security pass)
+- Writes to the shell moved to their own thread; terminal replies are capped. A large paste
+  or a flood of queries can no longer hang the window.
+- Scrollback now honours `scrollback.lines`; the library's 10,000-byte default cap is lifted.
+- Pasted text loses control characters (tab and line breaks kept) in both paste modes.
+- The window title drops control and bidirectional-override characters, max 256.
+- The default shell is started by absolute path (no current-directory lookup on Windows).
+- A non-zero shell exit stays on screen for 1 s with its code; a missing font family is
+  reported on the notice line.
+- Unix: the pseudoterminal no longer leaks into the shell; closing hangs up the session.
+
 ### Known gaps
+- A multi-line paste into a shell without bracketed paste runs each line (no confirmation
+  prompt yet).
+- Copy needs the mouse (no keyboard selection yet).
 - Linux and macOS are written but not yet verified (no CI run yet).
 - Combining marks beyond the base character are not drawn; colour emoji render as
   monochrome coverage.

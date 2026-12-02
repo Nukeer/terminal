@@ -29,6 +29,10 @@ METRICS = {
     "idle_rss_mb": False,
     "idle_cpu_pct": False,
 }
+# Absolute changes too small to mean anything. Idle CPU is counted in scheduler ticks
+# (15.6 ms on Windows = 0.31 % of a 5 s window): 0.00 / 0.31 / 0.93 % were three runs of the
+# same build. A relative gate on such a value is noise, so it also needs to move > 1 point.
+NOISE_FLOOR = {"idle_cpu_pct": 1.0}
 # Diagnostic keys: validated when present, never required (contracts/bench-report.md).
 OPTIONAL = ("vt_throughput_mbps", "latency_pipeline_p50_ms", "latency_pipeline_p99_ms")
 
@@ -72,9 +76,13 @@ if baseline_path:
             continue
         change = (new - old) / old * 100
         worse = -change if higher_better else change
-        mark = "✗" if worse > threshold else "✓"
-        print(f"  {mark} {key}: {old} -> {new} ({change:+.1f} %)")
-        if worse > threshold:
+        # Below its noise floor a change is not a regression, whatever the percentage.
+        within_noise = abs(new - old) <= NOISE_FLOOR.get(key, 0)
+        failed = worse > threshold and not within_noise
+        mark = "✗" if failed else "✓"
+        note = " (within noise floor)" if worse > threshold and within_noise else ""
+        print(f"  {mark} {key}: {old} -> {new} ({change:+.1f} %){note}")
+        if failed:
             regressions.append(key)
     if regressions:
         sys.exit(f"✗ regression above {threshold:g} % in: {', '.join(regressions)}")

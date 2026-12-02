@@ -52,7 +52,10 @@ impl Pty {
         // SAFETY: openpty returned two fresh descriptors that we now own.
         let (master, slave) =
             unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
+        // Neither end may leak into the shell (or into a process another thread spawns): the
+        // child gets the slave only through the dup2'd stdin/stdout/stderr below.
         set_cloexec(master.as_raw_fd())?;
+        set_cloexec(slave.as_raw_fd())?;
 
         let mut command = Command::new(&cmd.program);
         command
@@ -104,7 +107,11 @@ impl Pty {
 
 impl Drop for Pty {
     fn drop(&mut self) {
-        // Hang up the session like a closed terminal window would.
+        // Hang up the session like a closed terminal window would: SIGHUP to the whole process
+        // group (the shell is its leader after setsid), then make sure the shell is gone.
+        let pid = self.child.id() as libc::pid_t;
+        // SAFETY: signalling a process group we created; failure (already gone) is harmless.
+        unsafe { libc::kill(-pid, libc::SIGHUP) };
         let _ = self.child.kill();
         let _ = self.child.wait();
     }

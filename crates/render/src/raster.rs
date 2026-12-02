@@ -89,6 +89,8 @@ pub struct SwashRasterizer {
     fallbacks: Vec<Face>,
     size_px: f32,
     metrics: CellMetrics,
+    /// The requested family when it was not installed and the system monospace was used.
+    missing_family: Option<String>,
     ctx: ScaleContext,
     cache_misses: HashMap<GlyphKey, ()>,
 }
@@ -134,8 +136,10 @@ impl SwashRasterizer {
             (fontdb::Weight::BOLD, fontdb::Style::Italic),
         ];
         let mut fam = fontdb::Family::Name(family);
+        let mut missing = None;
         if load(fam, combos[0].0, combos[0].1).is_none() {
             fam = fontdb::Family::Monospace;
+            missing = Some(family.to_string());
         }
         let styles = combos.map(|(w, s)| load(fam, w, s));
         if styles[0].is_none() {
@@ -151,11 +155,9 @@ impl SwashRasterizer {
                 )
             })
             .collect();
-        Ok(Self::from_faces(
-            styles,
-            fallbacks,
-            size_pt * scale * 96.0 / 72.0,
-        ))
+        let mut r = Self::from_faces(styles, fallbacks, size_pt * scale * 96.0 / 72.0);
+        r.missing_family = missing;
+        Ok(r)
     }
 
     /// From raw font bytes (tests, bundled fonts). Uses face 0 for every style.
@@ -189,9 +191,16 @@ impl SwashRasterizer {
             fallbacks,
             size_px,
             metrics,
+            missing_family: None,
             ctx: ScaleContext::new(),
             cache_misses: HashMap::new(),
         }
+    }
+
+    /// `Some(family)` when that family was not installed and the system monospace was used
+    /// instead; the app shows it on the notice line (FR8: never fall back silently).
+    pub fn missing_family(&self) -> Option<&str> {
+        self.missing_family.as_deref()
     }
 
     pub fn size_px(&self) -> f32 {

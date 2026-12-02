@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "commit": "6a015160c987",
+  "commit": "54607c4a813f",
   "os": "windows",
-  "throughput_mbps": 12.941,
-  "latency_p50_ms": 15.544,
-  "latency_p99_ms": 18.612,
-  "idle_rss_mb": 120.137,
-  "idle_cpu_pct": 0.311,
-  "vt_throughput_mbps": 164.111,
-  "latency_pipeline_p50_ms": 0.535,
-  "latency_pipeline_p99_ms": 3.642,
+  "throughput_mbps": 12.753,
+  "latency_p50_ms": 15.562,
+  "latency_p99_ms": 18.646,
+  "idle_rss_mb": 115.051,
+  "idle_cpu_pct": 0.931,
+  "vt_throughput_mbps": 148.273,
+  "latency_pipeline_p50_ms": 0.555,
+  "latency_pipeline_p99_ms": 3.709,
   "notes": "pipeline without window: pty child -> libghostty-vt -> snapshot -> wgpu offscreen (Vulkan NVIDIA GeForce RTX 2060). latency = key event to GPU frame finished, in-process; excludes compositor and display. idle = this process with an idle child"
 }

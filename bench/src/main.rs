@@ -404,6 +404,13 @@ fn run(args: &[String]) -> Res<()> {
         }
     }
 
+    // Idle first: before the 64 MiB corpus exists anywhere in this process, so the resident
+    // figure is the pipeline's own (and macOS's peak-based figure is not inflated by it).
+    let mut frame = Frame::new()?;
+    eprintln!("term-bench: idle ({IDLE_SECS} s)");
+    let (rss, cpu) = idle(&mut frame)?;
+    eprintln!("  {rss:.1} MiB resident, {cpu:.2} % CPU");
+
     eprintln!("term-bench: checking corpus checksum");
     if !quick {
         let sum = corpus::fnv1a(&corpus::generate(corpus::SIZE));
@@ -414,7 +421,6 @@ fn run(args: &[String]) -> Res<()> {
             ));
         }
     }
-    let mut frame = Frame::new()?;
     eprintln!(
         "term-bench: throughput ({} MiB corpus)",
         if quick { 4 } else { 64 }
@@ -432,10 +438,6 @@ fn run(args: &[String]) -> Res<()> {
         "  p50 {:.2} ms, p99 {:.2} ms (pipeline share: p50 {:.2} ms, p99 {:.2} ms)",
         lat.p50, lat.p99, lat.pipeline_p50, lat.pipeline_p99
     );
-    eprintln!("term-bench: idle ({IDLE_SECS} s)");
-    let (rss, cpu) = idle(&mut frame)?;
-    eprintln!("  {rss:.1} MiB resident, {cpu:.2} % CPU");
-
     let info = frame.gpu.adapter.get_info();
     let notes = format!(
         "pipeline without window: pty child -> libghostty-vt -> snapshot -> wgpu offscreen ({:?} {}). \

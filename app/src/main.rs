@@ -3,13 +3,15 @@
 //! `term`: one window running the user's shell (cycle 001 walking skeleton, FR1–FR8).
 //!
 //! Threads (plan §Architecture): the winit loop owns the window, GPU and input; a reader thread
-//! feeds shell output to the emulator and wakes the loop; a watcher thread notices the shell
-//! exiting. The emulator sits behind a mutex held only for `feed` and `snapshot`.
+//! feeds shell output to the emulator and wakes the loop; a writer thread owns the shell's
+//! input (`shell_input`), so no other thread ever blocks on it; a watcher thread notices the
+//! shell exiting. The emulator sits behind a mutex held only for `feed` and `snapshot`.
 mod capture;
 mod input;
 mod screen;
+mod shell_input;
 
-use std::io::{Read, Write};
+use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -35,7 +37,10 @@ enum UserEvent {
     Exited(i32),
 }
 
-type SharedWriter = Arc<Mutex<Box<dyn Write + Send>>>;
+use shell_input::ShellInput;
+
+/// How long a non-zero exit code stays on screen before the window closes (`contracts/pty.md`).
+const EXIT_NOTICE: Duration = Duration::from_secs(1);
 
 /// Default foreground/background of each colour scheme (`contracts/config.md`).
 fn scheme_colors(name: &str) -> (Rgb, Rgb) {
@@ -56,6 +61,8 @@ struct App {
     proxy: EventLoopProxy<UserEvent>,
     running: Option<Running>,
     exit_code: i32,
+    /// Set when the shell exited with a non-zero code: close the window at this instant.
+    close_at: Option<std::time::Instant>,
 }
 
 struct Running {
@@ -68,7 +75,7 @@ struct Running {
     term: Arc<Mutex<Terminal>>,
     /// Set by the reader when it queued a wake-up; cleared when a frame starts.
     pending: Arc<AtomicBool>,
-    writer: SharedWriter,
+    input: ShellInput,
     pty: Option<Arc<Mutex<Pty>>>,
     grid: GridSnapshot,
     shell_name: String,
@@ -135,6 +142,12 @@ impl App {
             window.scale_factor() as f32,
         )
         .map_err(|e| e.to_string())?;
+        let mut warnings = self.loaded.warnings.clone();
+        if let Some(f) = raster.missing_family() {
+            warnings.push(format!(
+                "font family \"{f}\" is not installed, using the system monospace font"
+            ));
+        }
         let renderer = Renderer::new(
             &gpu.device,
             &gpu.queue,
@@ -152,8 +165,7 @@ impl App {
         let term = Arc::new(Mutex::new(term));
         let pending = Arc::new(AtomicBool::new(false));
 
-        let mut notice =
-            (!self.loaded.warnings.is_empty()).then(|| screen::notice_text(&self.loaded.warnings));
+        let mut notice = (!warnings.is_empty()).then(|| screen::notice_text(&warnings));
         let shell = self
             .opts
             .command
@@ -165,28 +177,26 @@ impl App {
             .unwrap_or_else(|| "term".into());
         window.set_title(&shell_name);
 
-        let (writer, pty): (SharedWriter, _) =
-            match Pty::spawn(Some(&shell), PtySize { cols, rows }) {
-                Ok(pty) => {
-                    let writer: SharedWriter =
-                        Arc::new(Mutex::new(pty.writer().map_err(|e| e.to_string())?));
-                    let reader = pty.reader().map_err(|e| e.to_string())?;
-                    spawn_reader(
-                        reader,
-                        term.clone(),
-                        writer.clone(),
-                        pending.clone(),
-                        self.proxy.clone(),
-                    );
-                    let pty = Arc::new(Mutex::new(pty));
-                    spawn_watcher(pty.clone(), self.proxy.clone());
-                    (writer, Some(pty))
-                }
-                Err(e) => {
-                    notice = Some(format!("shell `{}` failed to start: {e}", shell.program));
-                    (Arc::new(Mutex::new(Box::new(std::io::sink()))), None)
-                }
-            };
+        let (input, pty) = match Pty::spawn(Some(&shell), PtySize { cols, rows }) {
+            Ok(pty) => {
+                let input = ShellInput::spawn(pty.writer().map_err(|e| e.to_string())?);
+                let reader = pty.reader().map_err(|e| e.to_string())?;
+                spawn_reader(
+                    reader,
+                    term.clone(),
+                    input.clone(),
+                    pending.clone(),
+                    self.proxy.clone(),
+                );
+                let pty = Arc::new(Mutex::new(pty));
+                spawn_watcher(pty.clone(), self.proxy.clone());
+                (input, Some(pty))
+            }
+            Err(e) => {
+                notice = Some(format!("shell `{}` failed to start: {e}", shell.program));
+                (ShellInput::spawn(Box::new(std::io::sink())), None)
+            }
+        };
 
         Ok(Running {
             window,
@@ -196,7 +206,7 @@ impl App {
             renderer,
             term,
             pending,
-            writer,
+            input,
             pty,
             grid: GridSnapshot::default(),
             shell_name,
@@ -221,11 +231,12 @@ impl App {
 }
 
 /// Shell output → emulator. Replies the emulator owes the shell (device attributes, cursor
-/// reports) go straight back. One wake-up is queued per burst, however many reads it takes.
+/// reports) are queued back without blocking. One wake-up is queued per burst, however many
+/// reads it takes.
 fn spawn_reader(
     mut reader: Box<dyn Read + Send>,
     term: Arc<Mutex<Terminal>>,
-    writer: SharedWriter,
+    input: ShellInput,
     pending: Arc<AtomicBool>,
     proxy: EventLoopProxy<UserEvent>,
 ) {
@@ -244,7 +255,7 @@ fn spawn_reader(
                     t.take_replies()
                 };
                 if !replies.is_empty() {
-                    let _ = writer.lock().expect("writer lock").write_all(&replies);
+                    input.reply(&replies);
                 }
                 if !pending.swap(true, Ordering::AcqRel)
                     && proxy.send_event(UserEvent::Output).is_err()
@@ -283,10 +294,7 @@ fn spawn_watcher(pty: Arc<Mutex<Pty>>, proxy: EventLoopProxy<UserEvent>) {
 
 impl Running {
     fn write(&self, bytes: &[u8]) {
-        if bytes.is_empty() {
-            return;
-        }
-        let _ = self.writer.lock().expect("writer lock").write_all(bytes);
+        self.input.send(bytes);
     }
 
     fn cell_at(&self, pos: PhysicalPosition<f64>) -> Point {
@@ -340,7 +348,9 @@ impl Running {
                 }
             }
         }
-        self.selection = None;
+        // Through set_selection, so the highlighted rows are repainted even when the pixel
+        // resize did not change the grid size (no full damage).
+        self.set_selection(None);
         self.window.request_redraw();
     }
 
@@ -421,10 +431,11 @@ impl Running {
             (d, t.title())
         };
         if title != self.title {
-            self.window.set_title(if title.is_empty() {
+            let shown = input::clean_title(&title);
+            self.window.set_title(if shown.is_empty() {
                 &self.shell_name
             } else {
-                &title
+                &shown
             });
             self.title = title;
         }
@@ -500,14 +511,32 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             UserEvent::Exited(code) => {
-                // The window closes with the shell, and `term` exits with its status.
+                // The window closes with the shell, and `term` exits with its status. A failure
+                // stays on screen for a moment so the user sees why it closed.
                 self.exit_code = code;
-                event_loop.exit();
+                match &mut self.running {
+                    Some(r) if code != 0 => {
+                        r.notice = Some(format!("shell exited with code {code}"));
+                        r.window.request_redraw();
+                        let at = std::time::Instant::now() + EXIT_NOTICE;
+                        self.close_at = Some(at);
+                        event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(at));
+                    }
+                    _ => event_loop.exit(),
+                }
             }
         }
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if let Some(at) = self.close_at {
+            if std::time::Instant::now() >= at {
+                event_loop.exit();
+            } else {
+                event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(at));
+            }
+            return;
+        }
         let Some(r) = &mut self.running else { return };
         let Some(script) = &mut r.script else { return };
         match script.next(std::time::Instant::now()) {
@@ -643,6 +672,7 @@ usage: term [--config PATH] [--capture OUT.png] [--type TEXT]                  [
         proxy: event_loop.create_proxy(),
         running: None,
         exit_code: 0,
+        close_at: None,
     };
     if let Err(e) = event_loop.run_app(&mut app) {
         eprintln!("term: {e}");

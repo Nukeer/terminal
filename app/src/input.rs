@@ -130,19 +130,36 @@ pub fn action(
     }
 }
 
-/// Bytes to send for a paste. Newlines become CR, as typed Enter would. In bracketed-paste
-/// mode ESC is removed from the text so pasted content cannot close the bracket early and
-/// smuggle keystrokes to the shell (paste injection).
+/// Bytes to send for a paste. Newlines become CR, as typed Enter would. Control characters
+/// other than tab and CR are removed in both modes: ESC could close the bracket early or drive
+/// a full-screen program, and NUL/DEL/C1 bytes have no business in pasted text (paste
+/// injection). Line breaks still run commands when the shell has not asked for bracketed
+/// paste; a confirmation prompt for that case is a later-cycle item.
 pub fn paste_bytes(text: &str, bracketed: bool) -> Vec<u8> {
     let text = text.replace("\r\n", "\r").replace('\n', "\r");
+    let clean: String = text
+        .chars()
+        .filter(|&c| c == '\t' || c == '\r' || !c.is_control())
+        .collect();
     if !bracketed {
-        return text.into_bytes();
+        return clean.into_bytes();
     }
-    let mut out = Vec::with_capacity(text.len() + 12);
+    let mut out = Vec::with_capacity(clean.len() + 12);
     out.extend_from_slice(b"\x1b[200~");
-    out.extend(text.bytes().filter(|&b| b != 0x1b));
+    out.extend_from_slice(clean.as_bytes());
     out.extend_from_slice(b"\x1b[201~");
     out
+}
+
+/// Window title from an OSC 0/2 sequence: control and bidirectional-override characters
+/// removed (no spoofed or garbled titles), at most 256 characters.
+pub fn clean_title(title: &str) -> String {
+    let bidi = |c: char| matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}');
+    title
+        .chars()
+        .filter(|&c| !c.is_control() && !bidi(c))
+        .take(256)
+        .collect()
 }
 
 #[cfg(test)]
@@ -218,6 +235,19 @@ mod tests {
             ),
             Some(Action::Paste)
         );
+    }
+
+    #[test]
+    fn paste_drops_control_bytes_in_both_modes() {
+        assert_eq!(paste_bytes("a\x00b\x7fc\x1b[31m\td", false), b"abc[31m\td");
+        let out = paste_bytes("x\u{9b}y", true);
+        assert_eq!(&out[6..out.len() - 6], b"xy", "C1 CSI removed");
+    }
+
+    #[test]
+    fn titles_lose_controls_and_bidi_overrides() {
+        assert_eq!(clean_title("ok\x07\u{202E}gpj.exe"), "okgpj.exe");
+        assert_eq!(clean_title(&"t".repeat(1000)).len(), 256);
     }
 
     #[test]

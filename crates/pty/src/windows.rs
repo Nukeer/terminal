@@ -23,9 +23,11 @@ use crate::{CommandSpec, PtySize};
 
 pub fn default_shell() -> CommandSpec {
     for candidate in ["pwsh.exe", "powershell.exe"] {
-        if find_in_path(candidate) {
+        if let Some(path) = find_in_path(candidate) {
+            // Absolute path: a bare name lets CreateProcessW try the current directory first,
+            // where a planted pwsh.exe would run instead.
             return CommandSpec {
-                program: candidate.into(),
+                program: path.to_string_lossy().into_owned(),
                 args: vec!["-NoLogo".into()],
             };
         }
@@ -37,10 +39,12 @@ pub fn default_shell() -> CommandSpec {
     }
 }
 
-fn find_in_path(exe: &str) -> bool {
-    std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).any(|dir| dir.join(exe).is_file()))
-        .unwrap_or(false)
+fn find_in_path(exe: &str) -> Option<std::path::PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join(exe))
+        .find(|p| p.is_file())
 }
 
 fn coord(size: PtySize) -> COORD {
