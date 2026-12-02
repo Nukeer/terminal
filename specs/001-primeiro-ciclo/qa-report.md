@@ -117,7 +117,9 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
   (`next_frame = now + 16.7 ms`, as the app never catches up on missed frames), the same
   simulated slow GPU gives **26.4 MiB/s**, the remainder being the honest cost of 60 ms
   frames. Dev machine without the simulation: 142 MiB/s, and `check-bench.sh --against
-  bench/baseline.json` green. The CI number is confirmed only on the next run. Still to know:
+  bench/baseline.json` green. **Confirmed in CI**: run 46995305245 on `2cc107d`, green on the
+  three OSes; Windows runner emulator-only **1.0 → 23.0 MiB/s** (simulation predicted 26.4);
+  ubuntu 152.0, macos 156.2, unchanged. Also:
   the pty throughput on that runner (3.9 MiB/s) is also bounded by those frames, so
   software-GPU runners are not fit as performance baselines.
 
