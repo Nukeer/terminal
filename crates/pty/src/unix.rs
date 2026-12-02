@@ -36,15 +36,16 @@ impl Pty {
     pub fn spawn(cmd: &CommandSpec, size: PtySize) -> io::Result<Pty> {
         let (mut master, mut slave) = (0, 0);
         let mut ws = winsize(size);
-        // SAFETY: out-pointers valid; NULL name/termios selects defaults. Mutable pointers
-        // because macOS declares termios/winsize as `*mut` (Linux as `*const`; `*mut` coerces).
+        // SAFETY: out-pointers valid; NULL name/termios selects defaults. Raw `*mut` pointers
+        // because macOS declares termios/winsize as `*mut` and Linux as `*const` (`*mut`
+        // coerces to both; a `&mut` would trip clippy's unnecessary_mut_passed on Linux).
         let rc = unsafe {
             libc::openpty(
                 &mut master,
                 &mut slave,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
-                &mut ws,
+                &raw mut ws,
             )
         };
         if rc != 0 {

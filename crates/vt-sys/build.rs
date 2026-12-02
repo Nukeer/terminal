@@ -29,9 +29,9 @@ fn main() {
         )
     });
     println!("cargo:rerun-if-changed={}", lib_dir.display());
-    println!("cargo:rustc-link-search=native={}", lib_dir.display());
 
     if target_os == "windows" {
+        println!("cargo:rustc-link-search=native={}", lib_dir.display());
         // Built from source for the MSVC ABI (scripts/fetch-libghostty.sh). The official
         // prebuilt zip is GNU ABI, whose static lib MSVC's link.exe rejects (LNK1143).
         println!("cargo:rustc-link-lib=static=ghostty-vt-static");
@@ -41,6 +41,16 @@ fn main() {
             println!("cargo:rustc-link-lib=dylib={sys}");
         }
     } else {
+        // The install tree also holds the shared library, and ld64 (macOS) picks a .dylib over
+        // a .a of the same name whatever `static=` says: the crate's own test binary then
+        // needed libghostty-vt.1.dylib at run time (first macOS CI run). Link from a directory
+        // that holds the static archive alone.
+        let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("static-lib");
+        std::fs::create_dir_all(&out).unwrap();
+        let archive = lib_dir.join("libghostty-vt.a");
+        std::fs::copy(&archive, out.join("libghostty-vt.a"))
+            .unwrap_or_else(|e| panic!("copy {}: {e}", archive.display()));
+        println!("cargo:rustc-link-search=native={}", out.display());
         println!("cargo:rustc-link-lib=static=ghostty-vt");
         if target_os == "macos" {
             println!("cargo:rustc-link-lib=dylib=c++");
