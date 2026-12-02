@@ -33,7 +33,9 @@ if [[ ${#_cycles[@]} -gt 0 ]]; then
 fi
 CURRENT_CYCLE="${CURRENT_CYCLE:-0}"
 
-python3 - "$INDEX" "$MAX_OPEN" "$MAX_AGE" "$CURRENT_CYCLE" <<'PY'
+# PYTHONIOENCODING: on Windows Python writes to a pipe in the ANSI code page, the ✓/✗ marks
+# raise UnicodeEncodeError, and the session hook then reported "DUE" with no reason (cycle 001).
+PYTHONIOENCODING=utf-8 python3 - "$INDEX" "$MAX_OPEN" "$MAX_AGE" "$CURRENT_CYCLE" <<'PY'
 import json, sys, re
 index, max_open, max_age, current = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
 lines = [json.loads(l) for l in open(index) if l.strip()]

@@ -32,6 +32,18 @@
 | `checklist.md` | `ART:checklist=no` | the spec's acceptance criteria are already machine-checkable; a second checklist would duplicate them |
 | `ux-design.md` | `ART:ux-design=yes` | the cycle opens the first window: a screen exists, so semantic roles come before components |
 
+## Domain model
+
+<!-- Added at the cycle 001 retrospective (2026-12-02): the template section was missing when
+     this plan was written; the declarations describe what was built, not a new decision. -->
+
+| Decision | Declaration | Why |
+|---|---|---|
+| Aggregate root | `DOM:aggregate=Terminal` | `term_vt::Terminal` owns grid, cursor, modes and scrollback; every change goes through `feed`, `resize`, `scroll` (contracts/vt.md) |
+| Where the invariants live | `DOM:invariants=domain` | screen rules live in libghostty-vt behind the aggregate; the two sanitisers (paste filter, title cleaning in `app/src/input.rs`) are input checks at the boundary, not screen invariants |
+| Ubiquitous language | `DOM:glossary=none` | the terms (pseudoterminal, damage, scrollback, bracketed paste) are the standard terminal vocabulary, expanded where first used |
+| Ports and adapters | `DOM:ports=changed` | new ports `Pty` (ConPty, UnixPty), `Vt`, `Renderer`, `GlyphRasterizer` (SwashRasterizer) — contracts/ |
+
 ## How
 
 ### Architecture

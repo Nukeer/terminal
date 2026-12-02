@@ -123,6 +123,39 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
   the pty throughput on that runner (3.9 MiB/s) is also bounded by those frames, so
   software-GPU runners are not fit as performance baselines.
 
+## Retrospective (prepared 2026-12-02, for the human to confirm)
+Material from `scripts/retro.sh` and `scripts/check-retro.sh`, plus this cycle's history.
+
+1. **What repeated** (a mistake fixed more than once):
+   - Linux and macOS were first built at the **end** of the cycle. CI had no remote until
+     then, so four rounds of fixes followed one another: scripts without the executable
+     bit, missing monospace font, `openpty` pointer types, the shared library chosen over
+     the static one. Each could have surfaced at T0. *Proposed rule*: a cycle that targets
+     several operating systems pushes to CI from T0. Code written for an OS no runner has
+     built does not count as done.
+   - The benchmark measured the wrong thing three times: latency waited on cursor movement,
+     idle was taken after the corpus, and frames caught up after a slow one. Each was found
+     by a reviewer or by a degraded run, never by the harness itself. *Proposed rule*: every
+     benchmark metric is also run once under a simulated degradation (a slow frame, a slow
+     child), so its number is known to move the right way.
+2. **What did not pay for itself**: nothing to prune yet. One cycle is too little evidence.
+3. **Manual steps repeated identically**: downloading the CI artifacts and copying numbers
+   into this report (three times). This is a script candidate if it repeats in cycle 002.
+
+Findings recorded in `docs/records/decisoes.jsonl`:
+- `achado-001-retro-encoding`, **fixed here**. On Windows, `check-retro.sh` crashed
+  (`UnicodeEncodeError` writing the ✓/✗ marks to a pipe), and the session hook then
+  reported "retrospective debt: DUE" with no reason. `PYTHONIOENCODING=utf-8` was added.
+  Now `check-retro.sh` exits 0 and the hook says "under control".
+- `achado-001-pisos-conformidade`, **open**. The minimum-cycle floors of
+  `check-conformance.sh` (42, 45, 55, 61, 67) are numbers from the Maestro repository's
+  own history. In a fresh repository at cycle 001 they turn the check red with no real gap.
+  With every floor set to 1, cycle 001 passes everything except TAIL:gate, which the
+  human closes. The domain-model declaration was added to `plan.md` to get there. The
+  fix belongs upstream, in Maestro.
+- `achado-001-gate-ci-ruido`, **open, for cycle 002**. The 10 % CI gate fails on noise
+  between two runs on shared runners (T7 note). ADR 0004 needs a successor.
+
 ## Requirement coverage
 - FR1 (window running the default shell): ✅ Windows, observed in a live window and in screenshot 01 · ✅ Unix pty spawn in CI · ⚠️ no live window on Unix yet.
 - FR2 (output → libghostty-vt → GPU): ✅ `pty_roundtrip`, render headless test, screenshots 02–03.
