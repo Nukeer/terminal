@@ -108,8 +108,18 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
 
   Reading: on Unix the pty is not the bottleneck (p50 under 1.3 ms end to end), which backs
   the ConPTY diagnosis of T7. The Windows runner's 1.0 MiB/s "emulator alone" is far from the
-  dev machine's 164 MiB/s and is **unexplained** — not investigated yet; it blocks using that
-  runner as a baseline. macOS RSS is the process peak (getrusage), not comparable.
+  dev machine's 164 MiB/s. macOS RSS is the process peak (getrusage), not comparable.
+- 2026-12-02, cause of the Windows-runner figure — a **bench bug**, not the emulator. The
+  runner has no GPU (software DX12, ~60 ms per frame); `vt_throughput` scheduled frames with
+  `next_frame += 16.7 ms`, so once a frame overran, the schedule fell behind and a frame was
+  drawn after *every* 64 KiB chunk: the number measured the renderer. Reproduced locally by
+  adding a 60 ms sleep per frame: **2.0 MiB/s** (the CI symptom). With the fix
+  (`next_frame = now + 16.7 ms`, as the app never catches up on missed frames), the same
+  simulated slow GPU gives **26.4 MiB/s**, the remainder being the honest cost of 60 ms
+  frames. Dev machine without the simulation: 142 MiB/s, and `check-bench.sh --against
+  bench/baseline.json` green. The CI number is confirmed only on the next run. Still to know:
+  the pty throughput on that runner (3.9 MiB/s) is also bounded by those frames, so
+  software-GPU runners are not fit as performance baselines.
 
 ## Requirement coverage
 - FR1 (window running the default shell): ✅ Windows, observed in a live window and in screenshot 01 · ✅ Unix pty spawn in CI · ⚠️ no live window on Unix yet.

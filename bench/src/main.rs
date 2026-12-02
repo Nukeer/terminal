@@ -278,7 +278,11 @@ fn vt_throughput(frame: &mut Frame, quick: bool) -> Res<f64> {
         term.lock().expect("terminal lock").feed(chunk);
         if Instant::now() >= next_frame {
             frame.draw(&term, &mut grid);
-            next_frame += FRAME;
+            // From now, not `+= FRAME`: when a frame takes longer than FRAME (software GPU on
+            // the Windows CI runner, ~60 ms), a fixed schedule falls behind and then draws
+            // after every chunk, so the number measured the renderer, not the emulator
+            // (1 MiB/s there). The app never catches up on missed frames either.
+            next_frame = Instant::now() + FRAME;
         }
     }
     frame.draw(&term, &mut grid);
