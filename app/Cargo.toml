@@ -20,3 +20,4 @@ wgpu = "30"
 winit = "0.30"
 pollster = "1"
 arboard = { version = "3", default-features = false }
+png = "0.17"

@@ -97,6 +97,29 @@ pub const NOTICE_BG: Rgb = Rgb {
     b: 0x74,
 };
 
+/// One notice from config warnings, the action first and the file last, so a long path
+/// cannot push the fix off the single row: `config.toml line 4: size …` becomes
+/// `size … — config.toml line 4`.
+pub fn notice_text(warnings: &[String]) -> String {
+    const FILE: &str = "config.toml";
+    let one = |w: &String| -> String {
+        let Some(i) = w.find(FILE) else {
+            return w.clone();
+        };
+        let (loc, after) = w.split_at(i + FILE.len());
+        if let Some(msg) = after.strip_prefix(": ") {
+            return format!("{msg} — {loc}");
+        }
+        if let Some(rest) = after.strip_prefix(" line ")
+            && let Some((n, msg)) = rest.split_once(": ")
+        {
+            return format!("{msg} — {loc} line {n}");
+        }
+        w.clone()
+    };
+    warnings.iter().map(one).collect::<Vec<_>>().join(" · ")
+}
+
 /// Paint `text` over row 0 (truncated to the width; the rest of the row in notice colours).
 pub fn overlay_notice(grid: &mut GridSnapshot, text: &str) {
     let Some(row) = grid.rows.first_mut() else {
@@ -183,6 +206,22 @@ mod tests {
         assert!(!sel(&g, 0) && sel(&g, 1) && !sel(&g, 2));
         apply_selection(&mut g, None, &[0]);
         assert!(!sel(&g, 1));
+    }
+
+    #[test]
+    fn notice_puts_the_fix_before_the_path() {
+        let w = |s: &str| vec![s.to_string()];
+        assert_eq!(
+            notice_text(&w(
+                "C:/very/long/config.toml: font.size 200 out of range 6–72, using 13"
+            )),
+            "font.size 200 out of range 6–72, using 13 — C:/very/long/config.toml"
+        );
+        assert_eq!(
+            notice_text(&w("/home/u/config.toml line 4: expected `=`")),
+            "expected `=` — /home/u/config.toml line 4"
+        );
+        assert_eq!(notice_text(&w("something else")), "something else");
     }
 
     #[test]

@@ -5,6 +5,7 @@
 //! Threads (plan §Architecture): the winit loop owns the window, GPU and input; a reader thread
 //! feeds shell output to the emulator and wakes the loop; a watcher thread notices the shell
 //! exiting. The emulator sits behind a mutex held only for `feed` and `snapshot`.
+mod capture;
 mod input;
 mod screen;
 
@@ -51,6 +52,7 @@ fn scheme_colors(name: &str) -> (Rgb, Rgb) {
 
 struct App {
     loaded: Loaded,
+    opts: capture::Options,
     proxy: EventLoopProxy<UserEvent>,
     running: Option<Running>,
     exit_code: i32,
@@ -82,6 +84,8 @@ struct Running {
     notice: Option<String>,
     notice_cleared: bool,
     clipboard: Option<arboard::Clipboard>,
+    /// Scripted run for documentation screenshots (`--capture`).
+    script: Option<capture::Script>,
 }
 
 impl App {
@@ -149,8 +153,12 @@ impl App {
         let pending = Arc::new(AtomicBool::new(false));
 
         let mut notice =
-            (!self.loaded.warnings.is_empty()).then(|| self.loaded.warnings.join(" · "));
-        let shell = term_pty::default_shell();
+            (!self.loaded.warnings.is_empty()).then(|| screen::notice_text(&self.loaded.warnings));
+        let shell = self
+            .opts
+            .command
+            .clone()
+            .unwrap_or_else(term_pty::default_shell);
         let shell_name = std::path::Path::new(&shell.program)
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
@@ -202,6 +210,12 @@ impl App {
             notice,
             notice_cleared: false,
             clipboard: arboard::Clipboard::new().ok(),
+            script: self.opts.capture.clone().map(|out| capture::Script {
+                typed: self.opts.typed.clone(),
+                out,
+                last_output: std::time::Instant::now(),
+                started: std::time::Instant::now(),
+            }),
         })
     }
 }
@@ -429,6 +443,10 @@ impl Running {
 
         if let Some(n) = &self.notice {
             screen::overlay_notice(&mut self.grid, n);
+            // The shell's cursor would sit on top of the notice; hide it until dismissed.
+            if self.grid.cursor.y == 0 {
+                self.grid.cursor.visible = false;
+            }
             if !damage.rows.contains(&0) {
                 damage.rows.push(0);
             }
@@ -474,13 +492,49 @@ impl ApplicationHandler<UserEvent> for App {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
         match event {
             UserEvent::Output => {
-                if let Some(r) = &self.running {
+                if let Some(r) = &mut self.running {
+                    if let Some(s) = &mut r.script {
+                        s.last_output = std::time::Instant::now();
+                    }
                     r.window.request_redraw();
                 }
             }
             UserEvent::Exited(code) => {
                 // The window closes with the shell, and `term` exits with its status.
                 self.exit_code = code;
+                event_loop.exit();
+            }
+        }
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(r) = &mut self.running else { return };
+        let Some(script) = &mut r.script else { return };
+        match script.next(std::time::Instant::now()) {
+            capture::Step::Wait(until) => {
+                event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(until));
+            }
+            capture::Step::Type(bytes) => {
+                r.write(&bytes);
+                event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
+                    std::time::Instant::now() + capture::SETTLE,
+                ));
+            }
+            capture::Step::Capture => {
+                let out = script.out.clone();
+                r.draw();
+                let size = (r.surface_cfg.width, r.surface_cfg.height);
+                if let Err(e) = capture::save_png(
+                    &r.gpu.device,
+                    &r.gpu.queue,
+                    &mut r.renderer,
+                    r.surface_cfg.format,
+                    size,
+                    &out,
+                ) {
+                    eprintln!("term: capture failed: {e}");
+                    self.exit_code = 1;
+                }
                 event_loop.exit();
             }
         }
@@ -561,7 +615,18 @@ impl ApplicationHandler<UserEvent> for App {
 }
 
 fn main() {
-    let loaded = match term_config::default_path() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let opts = match capture::parse_args(&args) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!(
+                "term: {e}
+usage: term [--config PATH] [--capture OUT.png] [--type TEXT]                  [--command PROGRAM ARGS...]"
+            );
+            std::process::exit(2);
+        }
+    };
+    let loaded = match opts.config.clone().or_else(term_config::default_path) {
         Some(path) => term_config::load(&path),
         None => Loaded::default(),
     };
@@ -574,6 +639,7 @@ fn main() {
     };
     let mut app = App {
         loaded,
+        opts,
         proxy: event_loop.create_proxy(),
         running: None,
         exit_code: 0,

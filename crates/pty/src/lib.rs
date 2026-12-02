@@ -21,7 +21,7 @@ pub struct PtySize {
 }
 
 /// Program to run. `None` in [`Pty::spawn`] means the user's default shell.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CommandSpec {
     pub program: String,
     pub args: Vec<String>,
