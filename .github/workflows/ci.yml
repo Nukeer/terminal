@@ -70,3 +70,28 @@ jobs:
         with:
           name: bench-report-${{ matrix.os }}
           path: bench/report.json
+
+      # Journey screenshots from the real build on Linux and macOS (T8; the Windows set is
+      # generated on the dev machine). Linux has no display: Xvfb plus software Vulkan, and a
+      # CJK font for the wide-character scene. Committed by hand from the artifact.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get install -y xvfb fonts-noto-cjk
+
+      - name: Screenshots
+        if: runner.os != 'Windows'
+        env:
+          SKIP_BUILD: '1'
+          OUT: docs/journeys/img/001/${{ runner.os == 'Linux' && 'linux' || 'macos' }}
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a -s '-screen 0 1280x800x24' scripts/screenshots.sh
+          else
+            scripts/screenshots.sh
+          fi
+
+      - if: runner.os != 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: docs/journeys/img/001/*/
+          if-no-files-found: error

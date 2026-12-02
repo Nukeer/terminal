@@ -7,12 +7,13 @@
 #
 # Usage: scripts/screenshots.sh            # builds term (release) and captures every scene
 #        SKIP_BUILD=1 scripts/screenshots.sh
+#        OUT=docs/journeys/img/001/linux scripts/screenshots.sh   # per-OS folder (CI)
 #
 # It opens real windows on the desktop, one at a time; do not type while it runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-OUT=docs/journeys/img/001
+OUT="${OUT:-docs/journeys/img/001}"
 mkdir -p "$OUT"
 
 case "${OSTYPE:-}" in
