@@ -236,6 +236,106 @@ unsafe extern "C" {
     pub fn ghostty_render_state_row_cells_free(cells: GhosttyRenderStateRowCells);
 }
 
+// --- cells (screen.h) and style flags (style.h) ---------------------------------------
+
+/// Packed cell value; decode only through `ghostty_cell_get`.
+pub type GhosttyCell = u64;
+pub const GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW: i32 = 1;
+pub const GHOSTTY_CELL_DATA_WIDE: i32 = 3;
+pub const GHOSTTY_CELL_WIDE_NARROW: i32 = 0;
+pub const GHOSTTY_CELL_WIDE_WIDE: i32 = 1;
+pub const GHOSTTY_CELL_WIDE_SPACER_TAIL: i32 = 2;
+pub const GHOSTTY_CELL_WIDE_SPACER_HEAD: i32 = 3;
+
+pub const GHOSTTY_STYLE_FLAG_BOLD: u16 = 1 << 0;
+pub const GHOSTTY_STYLE_FLAG_ITALIC: u16 = 1 << 1;
+pub const GHOSTTY_STYLE_FLAG_FAINT: u16 = 1 << 2;
+pub const GHOSTTY_STYLE_FLAG_BLINK: u16 = 1 << 3;
+pub const GHOSTTY_STYLE_FLAG_INVERSE: u16 = 1 << 4;
+pub const GHOSTTY_STYLE_FLAG_INVISIBLE: u16 = 1 << 5;
+pub const GHOSTTY_STYLE_FLAG_STRIKETHROUGH: u16 = 1 << 6;
+pub const GHOSTTY_STYLE_UNDERLINE_SHIFT: u16 = 8;
+pub const GHOSTTY_STYLE_UNDERLINE_MASK: u16 = 0x7 << GHOSTTY_STYLE_UNDERLINE_SHIFT;
+
+unsafe extern "C" {
+    pub fn ghostty_cell_get(cell: GhosttyCell, data: i32, out: *mut c_void) -> GhosttyResult;
+}
+
+// --- modes (modes.h) -----------------------------------------------------------------------
+
+/// Packed mode: low 15 bits = mode number, bit 15 = ANSI (vs DEC private).
+pub type GhosttyMode = u16;
+pub const fn ghostty_mode_new(value: u16, ansi: bool) -> GhosttyMode {
+    (value & 0x7FFF) | ((ansi as u16) << 15)
+}
+pub const GHOSTTY_MODE_BRACKETED_PASTE: GhosttyMode = ghostty_mode_new(2004, false);
+pub const GHOSTTY_TERMINAL_DATA_MODE: i32 = 37;
+
+/// In/out for `GHOSTTY_TERMINAL_DATA_MODE`: set `mode`, read `value`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct GhosttyTerminalModeConfig {
+    pub mode: GhosttyMode,
+    pub value: bool,
+}
+
+// --- key encoding (key/event.h, key/encoder.h) -------------------------------------------
+
+opaque!(GhosttyKeyEventImpl, GhosttyKeyEvent);
+opaque!(GhosttyKeyEncoderImpl, GhosttyKeyEncoder);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct GhosttyString {
+    pub ptr: *const u8,
+    pub len: usize,
+}
+
+/// `GhosttyKey` values follow the W3C UI Events `code` order; see key/event.h.
+pub type GhosttyKey = i32;
+pub const GHOSTTY_KEY_ACTION_RELEASE: i32 = 0;
+pub const GHOSTTY_KEY_ACTION_PRESS: i32 = 1;
+pub const GHOSTTY_KEY_ACTION_REPEAT: i32 = 2;
+pub const GHOSTTY_MODS_SHIFT: u16 = 1 << 0;
+pub const GHOSTTY_MODS_CTRL: u16 = 1 << 1;
+pub const GHOSTTY_MODS_ALT: u16 = 1 << 2;
+pub const GHOSTTY_MODS_SUPER: u16 = 1 << 3;
+
+unsafe extern "C" {
+    pub fn ghostty_key_event_new(
+        allocator: *const GhosttyAllocator,
+        event: *mut GhosttyKeyEvent,
+    ) -> GhosttyResult;
+    pub fn ghostty_key_event_free(event: GhosttyKeyEvent);
+    pub fn ghostty_key_event_set_action(event: GhosttyKeyEvent, action: i32) -> GhosttyResult;
+    pub fn ghostty_key_event_set_key(event: GhosttyKeyEvent, key: GhosttyKey) -> GhosttyResult;
+    pub fn ghostty_key_event_set_mods(event: GhosttyKeyEvent, mods: u16) -> GhosttyResult;
+    pub fn ghostty_key_event_set_consumed_mods(event: GhosttyKeyEvent, mods: u16) -> GhosttyResult;
+    pub fn ghostty_key_event_set_utf8(event: GhosttyKeyEvent, utf8: GhosttyString)
+    -> GhosttyResult;
+    pub fn ghostty_key_event_set_unshifted_codepoint(
+        event: GhosttyKeyEvent,
+        codepoint: u32,
+    ) -> GhosttyResult;
+
+    pub fn ghostty_key_encoder_new(
+        allocator: *const GhosttyAllocator,
+        encoder: *mut GhosttyKeyEncoder,
+    ) -> GhosttyResult;
+    pub fn ghostty_key_encoder_free(encoder: GhosttyKeyEncoder);
+    pub fn ghostty_key_encoder_set_from_terminal(
+        encoder: GhosttyKeyEncoder,
+        terminal: GhosttyTerminal,
+    ) -> GhosttyResult;
+    pub fn ghostty_key_encoder_encode(
+        encoder: GhosttyKeyEncoder,
+        event: GhosttyKeyEvent,
+        buf: *mut u8,
+        buf_len: usize,
+        out_written: *mut usize,
+    ) -> GhosttyResult;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -32,7 +32,8 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", lib_dir.display());
 
     if target_os == "windows" {
-        // Static link: no DLL to ship or to locate at load time.
+        // Built from source for the MSVC ABI (scripts/fetch-libghostty.sh). The official
+        // prebuilt zip is GNU ABI, whose static lib MSVC's link.exe rejects (LNK1143).
         println!("cargo:rustc-link-lib=static=ghostty-vt-static");
         for sys in [
             "ntdll", "kernel32", "advapi32", "ws2_32", "userenv", "bcrypt",
@@ -49,7 +50,7 @@ fn main() {
 
 fn platform_dir(os: &str) -> &'static str {
     match os {
-        "windows" => "x86_64-windows",
+        "windows" => "x86_64-windows-msvc",
         "macos" => "macos",
         "linux" => "linux",
         other => panic!("unsupported target OS for libghostty-vt: {other}"),

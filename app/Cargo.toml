@@ -11,6 +11,7 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
-[dependencies]
+# Used only by tests until the app loop lands (T6).
+[dev-dependencies]
 term-vt = { path = "../crates/vt" }
 term-pty = { path = "../crates/pty" }

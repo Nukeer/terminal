@@ -26,10 +26,9 @@ jobs:
         with:
           components: clippy, rustfmt
 
-      # Zig builds libghostty-vt from source on macOS and Linux (Windows uses the prebuilt zip).
+      # Zig builds libghostty-vt from source on every OS (MSVC ABI on Windows).
       # Version must match minimum_zig_version in the libghostty-vt 1.0.2 tarball.
-      - if: runner.os != 'Windows'
-        uses: mlugg/setup-zig@v2
+      - uses: mlugg/setup-zig@v2
         with:
           version: 0.17.0
 
