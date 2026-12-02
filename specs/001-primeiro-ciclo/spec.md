@@ -1,6 +1,6 @@
 # Spec 001 — Performance-first terminal emulator: walking skeleton
 
-- **Status**: Draft (awaiting human approval of the MVP scope) · **Lane**: full · **Date**: 2026-12-01
+- **Status**: Approved (human, 2026-12-01) · **Lane**: full · **Date**: 2026-12-01
 - **Origin**: human request (2026-12-01) to build a terminal from scratch, focused on
   performance, for daily use on Windows, Linux and macOS. Evidence: `research.md`.
 
@@ -66,6 +66,6 @@ Interface); the application is written in Rust.
 ## Clarify
 1. **Resolved 2026-12-01** — target platforms: Windows, Linux and macOS.
 2. **Resolved 2026-12-01** — VT core: libghostty-vt (third-party, MIT, stable C ABI).
-3. **Open** — confirm the MVP cut above (tabs/splits deferred to cycle 2; images, ligatures,
+3. **Resolved 2026-12-01** — MVP cut approved as written (tabs/splits deferred to cycle 2; images, ligatures,
    multiplexer deferred).
 4. **Open (for the plan)** — regression threshold for the benchmark gate (proposal: 10 %).
