@@ -13,3 +13,6 @@ Thumbs.db
 
 # Third-party binaries fetched by scripts/fetch-libghostty.sh (checksum-verified, never committed)
 /third_party/
+
+# Benchmark output (bench/baseline.json is committed; the report of each run is not)
+/bench/report.json

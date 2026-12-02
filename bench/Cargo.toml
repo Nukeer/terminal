@@ -6,3 +6,26 @@ license.workspace = true
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "term-bench"
+path = "src/main.rs"
+
+[dependencies]
+term-vt = { path = "../crates/vt" }
+term-pty = { path = "../crates/pty" }
+term-render = { path = "../crates/render" }
+term-config = { path = "../crates/config" }
+wgpu = "30"
+pollster = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Console",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

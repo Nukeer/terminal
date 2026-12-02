@@ -59,8 +59,21 @@ Each task touches one crate (plan §Workspace layout) and ends with its own comm
     abandoned: it types into whatever window has focus) — human check at the gate. Known
     gaps: selection lives in viewport coordinates (cleared on scroll); mouse reporting to
     applications and focus reporting are not wired; Linux/macOS untested until CI runs.
-- [ ] T7 — `bench`: corpus generator + checksum, throughput and latency harness, idle
+- [x] T7 — `bench`: corpus generator + checksum, throughput and latency harness, idle
   metrics; first green run committed as `bench/baseline.json`. Depends on T6.
+  - 2026-12-02 Windows (RTX 2060, Vulkan): `term-bench` writes `bench/report.json`; the
+    full run is green against `check-bench.sh`, committed as `bench/baseline.json`. Through ConPTY:
+    12.9 MiB/s, latency p50 15.5 ms / p99 18.6 ms; idle 120 MiB resident, 0.3 % CPU. The
+    emulator alone parses the corpus at 164 MiB/s and our pipeline's share of latency is
+    p50 0.5 ms / p99 3.6 ms — ConPTY (conhost repaints at ~60 Hz) is the cost, which is the
+    evidence for the passthrough spike deferred in `research.md` §2. Those diagnostic keys
+    were added to `contracts/bench-report.md` (optional for the gate). The corpus is generated
+    in memory, not stored as a file under `bench/corpus/` as the contract first said: the
+    committed FNV-1a checksum pins it. Mutations: a non-numeric diagnostic key and a +25 % p99 were
+    both refused. 5 bench tests (corpus determinism and mix, committed checksum, report keys,
+    NaN written as a failing value). **Open**: CI runs the bench with a schema check only;
+    the >10 % gate needs per-OS baselines from CI runners. Idle 120 MiB is mostly font
+    files copied into memory (fallback faces) and the GPU driver — optimisation candidate.
 - [ ] T8 — Living docs: `docs/journeys/001-open-and-type.md` with screenshots from
   `scripts/screenshots.sh`, `CHANGELOG.md`, README with build instructions. Depends on T6.
 

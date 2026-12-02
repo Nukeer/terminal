@@ -56,3 +56,17 @@ jobs:
 
       - name: Test
         run: cargo test --workspace
+
+      # FR9: the benchmark runs on every OS. Cycle 001 gates the schema only; the regression
+      # gate (ADR 0003, > 10 %) compares against per-OS baselines recorded from CI runners,
+      # because runner hardware differs from the machine that produced bench/baseline.json.
+      - name: Benchmark
+        run: cargo run -p term-bench --release -- --out bench/report.json
+
+      - name: Check benchmark report
+        run: scripts/check-bench.sh bench/report.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-report-${{ matrix.os }}
+          path: bench/report.json

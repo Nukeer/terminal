@@ -29,6 +29,8 @@ METRICS = {
     "idle_rss_mb": False,
     "idle_cpu_pct": False,
 }
+# Diagnostic keys: validated when present, never required (contracts/bench-report.md).
+OPTIONAL = ("vt_throughput_mbps", "latency_pipeline_p50_ms", "latency_pipeline_p99_ms")
 
 def load(path):
     try:
@@ -43,10 +45,16 @@ if report.get("schema") != 1:
     bad.append(f"schema must be 1, got {report.get('schema')!r}")
 if report.get("os") not in ("windows", "linux", "macos"):
     bad.append(f"os must be windows|linux|macos, got {report.get('os')!r}")
+def numeric(v):
+    return not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v) and v >= 0
+
 for key in METRICS:
     v = report.get(key)
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0:
+    if not numeric(v):
         bad.append(f"{key} missing or not a non-negative number (got {v!r})")
+for key in OPTIONAL:
+    if key in report and not numeric(report[key]):
+        bad.append(f"{key} present but not a non-negative number (got {report[key]!r})")
 if bad:
     for b in bad:
         print(f"✗ {b}")

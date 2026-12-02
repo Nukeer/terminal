@@ -1753,6 +1753,16 @@ dependencies = [
 [[package]]
 name = "term-bench"
 version = "0.1.0"
+dependencies = [
+ "libc",
+ "pollster",
+ "term-config",
+ "term-pty",
+ "term-render",
+ "term-vt",
+ "wgpu",
+ "windows-sys 0.61.2",
+]
 
 [[package]]
 name = "term-config"
