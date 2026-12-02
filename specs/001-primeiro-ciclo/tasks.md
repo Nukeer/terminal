@@ -37,9 +37,16 @@ Each task touches one crate (plan §Workspace layout) and ends with its own comm
 - [x] T4 [P] — `crates/config`: TOML (Tom's Obvious Minimal Language) load, defaults,
   validation, warnings per `contracts/config.md`; table-driven tests. Depends on T0.
   - 2026-12-02: 4 tests (15-case table, syntax error with line number, missing file) green.
-- [ ] T5 [P] — `crates/render`: wgpu renderer, `swash` rasterizer, glyph atlas, procedural
+- [x] T5 [P] — `crates/render`: wgpu renderer, `swash` rasterizer, glyph atlas, procedural
   box-drawing, instanced draw per `contracts/render.md`; headless render test compares a
   known grid to a reference image. Depends on T0.
+  - 2026-12-02 Windows: 10 tests green (atlas packing, procedural box/block glyphs, headless
+    GPU render). The reference is checked by pixel probes against the emulator's own colours
+    (exact match) instead of a stored image — a stored image would break on every font or
+    rasterizer change without saying what is wrong. Mutation: dropping cell backgrounds made
+    the headless test fail; restored, green. Known gaps (later cycles): combining marks beyond
+    the base codepoint are not drawn; colour emoji render as coverage only; all rows are
+    re-uploaded each frame (instances rebuilt only for damaged rows).
 - [ ] T6 — `app`: winit loop, reader thread, frame pacing, input encoding, scrollback,
   selection + clipboard (bracketed paste), notice line (`ux-design.md`). Makes
   `pty_roundtrip` green. Depends on T2–T5.

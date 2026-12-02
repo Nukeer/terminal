@@ -6,3 +6,13 @@ license.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+term-vt = { path = "../vt" }
+wgpu = "30"
+swash = "0.2"
+fontdb = "0.24"
+bytemuck = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+pollster = "1"
