@@ -1,0 +1,3 @@
+{"id":"adr-0001","data":"2026-12-01","titulo":"libghostty-vt as the terminal emulation core","status":"aceita","registro":"docs/adr/0001-libghostty-vt-as-vt-core.md"}
+{"id":"adr-0002","data":"2026-12-01","titulo":"Rust application with wgpu rendering and winit windowing on Windows, Linux and macOS","status":"aceita","registro":"docs/adr/0002-rust-wgpu-winit-cross-platform.md"}
+{"id":"adr-0003","data":"2026-12-01","titulo":"Performance benchmark as a continuous-integration gate","status":"proposta","registro":"docs/adr/0003-benchmark-as-ci-gate.md"}
