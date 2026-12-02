@@ -4,7 +4,7 @@ Each task touches one crate (plan §Workspace layout) and ends with its own comm
 `[P]` = may run in parallel with other `[P]` tasks once its dependencies are done.
 
 ## Verification first
-- [ ] T0 — Cargo workspace skeleton + CI (Continuous Integration) matrix (windows/ubuntu/macos):
+- [x] T0 — Cargo workspace skeleton + CI (Continuous Integration) matrix (windows/ubuntu/macos):
   build, test, clippy. Add the failing `pty_roundtrip` integration test and
   `scripts/check-bench.sh` (validates `contracts/bench-report.md`). Both must fail before T2.
   - 2026-12-02: workspace, `ci.yml`, `pty_roundtrip` and `check-bench.sh` committed. Local
@@ -12,9 +12,11 @@ Each task touches one crate (plan §Workspace layout) and ends with its own comm
     and a −20 % throughput run. **Open**: `pty_roundtrip` was never *run* failing (Smart App
     Control blocked every binary while it was a `todo!()` stub); it was broken on purpose
     after T2+T3 instead (see TAIL:mutation). CI has not run yet — no remote configured.
+  - 2026-12-02 CI: run 46982645727 (commit `c0bbc9a`) green on windows, ubuntu and macos — fetch, fmt, release build,
+    clippy, tests, benchmark and schema check. Ticked.
 
 ## Spike (gates everything that depends on the core)
-- [ ] T1 — `crates/vt-sys`: fetch/build pinned libghostty-vt 1.0.x, link on all three OSes in
+- [x] T1 — `crates/vt-sys`: fetch/build pinned libghostty-vt 1.0.x, link on all three OSes in
   CI, one smoke test (create terminal, feed `"hi"`, read cell). If Windows fails beyond the
   appetite → stop, report, decide fallback (new ADR), do not improvise.
   - 2026-12-02 Windows: **passes**. The official prebuilt zip is GNU ABI; its static lib is
@@ -23,6 +25,9 @@ Each task touches one crate (plan §Workspace layout) and ends with its own comm
     ("fetches the pinned release or builds it with Zig"): build the source tarball with Zig
     0.17.0 for `x86_64-windows-msvc`, link statically. Not an upstream-tested target (Tier 1
     is Windows gnu) — risk noted. **Open**: Linux and macOS untested until CI runs.
+  - 2026-12-02 CI, run 46982645727 (commit `c0bbc9a`): builds, links and passes the smoke test on Linux and macOS. On
+    macOS ld64 had picked the shared library next to the archive; `build.rs` now links from
+    a directory holding `libghostty-vt.a` alone. Ticked.
 
 ## Implementation
 - [x] T2 — `crates/vt`: safe wrapper per `contracts/vt.md`; contract tests (feed/snapshot,
@@ -30,10 +35,12 @@ Each task touches one crate (plan §Workspace layout) and ends with its own comm
   - 2026-12-02: 11 contract tests green on Windows (damage tracking, truecolor+bold, wide
     chars, grapheme clusters, DA1 reply, cursor-key mode, Ctrl-C, bracketed paste, scrollback).
     One expectation was wrong, not the code: moving the cursor also dirties the row it left.
-- [ ] T3 [P] — `crates/pty`: `ConPty` + `UnixPty` per `contracts/pty.md`; tests spawn, echo,
+- [x] T3 [P] — `crates/pty`: `ConPty` + `UnixPty` per `contracts/pty.md`; tests spawn, echo,
   resize, exit. Depends on T0.
   - 2026-12-02 Windows (ConPTY): 5 tests green; `pty_roundtrip` (PowerShell → ConPTY →
     libghostty-vt) green in 0.4 s. **Open**: `UnixPty` written but untested until CI runs.
+  - 2026-12-02 CI, run 46982645727 (commit `c0bbc9a`): `UnixPty` tests and `pty_roundtrip` green on Linux and macOS.
+    Ticked.
 - [x] T4 [P] — `crates/config`: TOML (Tom's Obvious Minimal Language) load, defaults,
   validation, warnings per `contracts/config.md`; table-driven tests. Depends on T0.
   - 2026-12-02: 4 tests (15-case table, syntax error with line number, missing file) green.

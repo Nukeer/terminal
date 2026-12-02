@@ -1,8 +1,8 @@
 # QA report 001 — Performance-first terminal emulator: walking skeleton
 
-- **Date**: 2026-12-02 · **Lane**: full · **Verdict**: Windows green, review
-  approve-with-fixes (fixes applied), security pass with follow-ups. **Not mergeable yet**:
-  the DoD (Definition of Done) asks for green CI on Linux and macOS, which has never run.
+- **Date**: 2026-12-02 · **Lane**: full · **Verdict**: green on Windows, Linux and macOS in
+  CI (Continuous Integration), review approve-with-fixes (fixes applied), security pass with
+  follow-ups. Awaits the human gate (live checks below); per-OS bench baselines still open.
 
 ## Fitness functions (DoD, Definition of Done)
 Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see the commit that adds this report's TAIL evidence).
@@ -11,9 +11,9 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
 |---|---|---|
 | `cargo fmt --all -- --check` | exit 0 | ✅ exit 0 |
 | `cargo clippy --workspace --all-targets -- -D warnings` | exit 0 | ✅ exit 0 |
-| `cargo build --release --workspace` | exit 0 on the three OSes | ✅ Windows · ⏳ Linux, macOS (CI has no remote yet) |
-| `cargo test --workspace` | exit 0, includes `pty_roundtrip` | ✅ Windows: 62 tests after the review fixes (vt-sys 2, vt 15, pty 5, config 4, render 11, app 19 + `pty_roundtrip` 1, bench 5) · ⏳ Linux, macOS |
-| `cargo run -p term-bench --release -- --out bench/report.json` then `scripts/check-bench.sh` | the 5 keys present and numeric | ✅ Windows (`bench/baseline.json`) · ⏳ Linux, macOS |
+| `cargo build --release --workspace` | exit 0 on the three OSes | ✅ Windows, Linux, macOS (CI run 46982645727) |
+| `cargo test --workspace` | exit 0, includes `pty_roundtrip` | ✅ Windows: 62 tests after the review fixes (vt-sys 2, vt 15, pty 5, config 4, render 11, app 19 + `pty_roundtrip` 1, bench 5) · ✅ Linux, macOS in CI run 46982645727 (render tests on llvmpipe/Vulkan and Metal) |
+| `cargo run -p term-bench --release -- --out bench/report.json` then `scripts/check-bench.sh` | the 5 keys present and numeric | ✅ Windows (`bench/baseline.json`) · ✅ Linux, macOS, Windows runners in CI (schema check) |
 | `scripts/check-bench.sh bench/report.json --against bench/baseline.json` | cycle 1 writes the baseline | ✅ baseline committed (Windows dev machine; CI baselines per OS still to record) |
 | `scripts/screenshots.sh` | journey screenshots from the real build | ✅ Windows, 4 scenes · ⏳ Linux, macOS |
 | `scripts/check-conformance.sh 001` | green | ⏳ red only on the TAIL placeholders this report fills |
@@ -91,9 +91,28 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
     The scripts were committed from Windows without the executable bit (100644). Fixed in
     `da252e7` (100755). Linux and macOS have still not built anything; the next run is the
     first real test there.
+- 2026-12-02, run 46980576193 on `16374b1`: ubuntu failed at clippy (`unnecessary_mut_passed` on
+  `openpty`'s winsize); macos failed only the `term-vt-sys` test: `dyld: Library not loaded:
+  @rpath/libghostty-vt.1.dylib` — ld64 picked the shared library next to the static archive.
+  Fixed in `c0bbc9a` (raw pointer; link from a directory holding the `.a` alone).
+- 2026-12-02, **run 46982645727 on `c0bbc9a`: success on all three OSes** (fetch + Zig build,
+  fmt, release build, clippy, tests, benchmark, schema check). Repository made private again
+  right after. Bench reports from the runners (artifacts; shared virtual machines, so not
+  yet baselines):
+
+  | Runner | Through pty MiB/s | Latency p50 / p99 ms | Emulator alone MiB/s | Idle RSS MiB | Idle CPU % | GPU |
+  |---|---|---|---|---|---|---|
+  | ubuntu | 52.2 | 0.69 / 0.99 | 153.9 | 115.4 | 0.03 | llvmpipe (software Vulkan) |
+  | macos | 61.3 | 1.27 / 2.27 | 162.3 | 389.7 (peak) | 0.01 | Metal, paravirtual |
+  | windows | 3.9 | 17.1 / 28.2 | 1.0 | 62.7 | 0.00 | Basic Render Driver (software DX12) |
+
+  Reading: on Unix the pty is not the bottleneck (p50 under 1.3 ms end to end), which backs
+  the ConPTY diagnosis of T7. The Windows runner's 1.0 MiB/s "emulator alone" is far from the
+  dev machine's 164 MiB/s and is **unexplained** — not investigated yet; it blocks using that
+  runner as a baseline. macOS RSS is the process peak (getrusage), not comparable.
 
 ## Requirement coverage
-- FR1 (window running the default shell): ✅ Windows, observed in a live window and in screenshot 01 · ⏳ Unix.
+- FR1 (window running the default shell): ✅ Windows, observed in a live window and in screenshot 01 · ✅ Unix pty spawn in CI · ⚠️ no live window on Unix yet.
 - FR2 (output → libghostty-vt → GPU): ✅ `pty_roundtrip`, render headless test, screenshots 02–03.
 - FR3 (key encoding): ✅ vt encoder tests (arrows by cursor-key mode, Ctrl+C) and app key-mapping tests. ⚠️ Typing in the live window was not machine-verified: keystroke injection was abandoned because it types into whatever window has focus. Human check at the gate.
 - FR4 (resize): ✅ vt `resize_reports_full_damage`, pty resize test; ⚠️ "no corrupted frame" during a live drag-resize is a human check.
@@ -101,8 +120,10 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
 - FR6 (scrollback, wheel): ✅ vt scrollback test; wheel and Shift+PageUp wired. ⚠️ Not exercised in the live window (journey H3).
 - FR7 (clipboard, bracketed paste): ✅ paste tests (ESC stripped inside the bracket), selection-text tests. ⚠️ Live check at the gate.
 - FR8 (config with visible warning): ✅ config table tests, notice tests, screenshot 04 (two defects found and fixed there).
-- FR9 (benchmark harness): ✅ Windows report and baseline · ⏳ CI on three OSes.
+- FR9 (benchmark harness): ✅ Windows report and baseline · ✅ reports from CI on three OSes (baselines per OS open).
 
 ## Pending gate
-- dev → main promotion awaits human approval. Before it: a CI run on the three OSes (needs a
-  GitHub remote), and the live checks above (typing, resize, scroll, select, copy, paste).
+- dev → main promotion awaits human approval. CI is green on the three OSes (run
+  46982645727). Still before it: the live checks above (typing, resize, scroll, select, copy,
+  paste). Open and recorded: per-OS baselines (T7), the Windows-runner bench anomaly,
+  Linux/macOS screenshots (T8).
