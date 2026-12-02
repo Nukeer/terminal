@@ -70,6 +70,19 @@ impl Face {
     }
 }
 
+/// Monospace families tried, in order, when the configured one is not installed.
+const MONOSPACE_FAMILIES: &[&str] = &[
+    "Cascadia Mono",
+    "Consolas",
+    "Menlo",
+    "SF Mono",
+    "DejaVu Sans Mono",
+    "Liberation Mono",
+    "Noto Sans Mono",
+    "Ubuntu Mono",
+    "Courier New",
+];
+
 /// Families tried, in order, for characters the primary font lacks.
 const FALLBACK_FAMILIES: &[&str] = &[
     "Segoe UI Symbol",
@@ -135,12 +148,29 @@ impl SwashRasterizer {
             (fontdb::Weight::NORMAL, fontdb::Style::Italic),
             (fontdb::Weight::BOLD, fontdb::Style::Italic),
         ];
-        let mut fam = fontdb::Family::Name(family);
-        let mut missing = None;
-        if load(fam, combos[0].0, combos[0].1).is_none() {
-            fam = fontdb::Family::Monospace;
-            missing = Some(family.to_string());
-        }
+        // The requested family, else a well-known monospace one, else any monospaced face.
+        // (fontdb's generic `Family::Monospace` means "Courier New", absent on most Linux.)
+        let installed =
+            |name: &str| load(fontdb::Family::Name(name), combos[0].0, combos[0].1).is_some();
+        let generic = family.eq_ignore_ascii_case("monospace");
+        let chosen: Option<String> = if !generic && installed(family) {
+            Some(family.to_string())
+        } else {
+            MONOSPACE_FAMILIES
+                .iter()
+                .find(|f| installed(f))
+                .map(|f| f.to_string())
+                .or_else(|| {
+                    db.faces()
+                        .filter(|f| f.monospaced)
+                        .find_map(|f| f.families.first().map(|(n, _)| n.clone()))
+                })
+        };
+        let Some(chosen) = chosen else {
+            return Err(FontError::NotFound(family.to_string()));
+        };
+        let missing = (!generic && chosen != family).then(|| family.to_string());
+        let fam = fontdb::Family::Name(&chosen);
         let styles = combos.map(|(w, s)| load(fam, w, s));
         if styles[0].is_none() {
             return Err(FontError::NotFound(family.to_string()));

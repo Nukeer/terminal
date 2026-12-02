@@ -35,15 +35,16 @@ pub struct Pty {
 impl Pty {
     pub fn spawn(cmd: &CommandSpec, size: PtySize) -> io::Result<Pty> {
         let (mut master, mut slave) = (0, 0);
-        let ws = winsize(size);
-        // SAFETY: out-pointers valid; NULL name/termios selects defaults.
+        let mut ws = winsize(size);
+        // SAFETY: out-pointers valid; NULL name/termios selects defaults. Mutable pointers
+        // because macOS declares termios/winsize as `*mut` (Linux as `*const`; `*mut` coerces).
         let rc = unsafe {
             libc::openpty(
                 &mut master,
                 &mut slave,
                 std::ptr::null_mut(),
-                std::ptr::null(),
-                &ws,
+                std::ptr::null_mut(),
+                &mut ws,
             )
         };
         if rc != 0 {
