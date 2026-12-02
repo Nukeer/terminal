@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      # Zig builds libghostty-vt from source on macOS and Linux (Windows uses the prebuilt zip).
+      # Version must match minimum_zig_version in the libghostty-vt 1.0.2 tarball.
+      - if: runner.os != 'Windows'
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+
+      - uses: actions/cache@v4
+        with:
+          path: third_party
+          key: libghostty-vt-1.0.2-${{ runner.os }}-${{ hashFiles('scripts/fetch-libghostty.sh') }}
+
+      - name: Fetch libghostty-vt
+        run: scripts/fetch-libghostty.sh
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Build
+        run: cargo build --release --workspace
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace

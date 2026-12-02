@@ -1,0 +1,70 @@
+//! Locates the pinned libghostty-vt install tree and links it (ADR 0001).
+//!
+//! Lookup order: `GHOSTTY_VT_DIR` env var, else
+//! `<workspace>/third_party/libghostty-vt/<VERSION>/<platform>/` as produced by
+//! `scripts/fetch-libghostty.sh`. The build never downloads anything itself.
+use std::env;
+use std::path::{Path, PathBuf};
+
+const VERSION: &str = "1.0.2";
+
+fn main() {
+    println!("cargo:rerun-if-env-changed=GHOSTTY_VT_DIR");
+    let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap();
+    let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+    let workspace = manifest.parent().unwrap().parent().unwrap();
+
+    let root = match env::var_os("GHOSTTY_VT_DIR") {
+        Some(dir) => PathBuf::from(dir),
+        None => workspace
+            .join("third_party/libghostty-vt")
+            .join(VERSION)
+            .join(platform_dir(&target_os)),
+    };
+    let lib_dir = find_lib_dir(&root).unwrap_or_else(|| {
+        panic!(
+            "libghostty-vt {VERSION} not found under {}.\n\
+             Run `scripts/fetch-libghostty.sh` (or set GHOSTTY_VT_DIR to an install prefix).",
+            root.display()
+        )
+    });
+    println!("cargo:rerun-if-changed={}", lib_dir.display());
+    println!("cargo:rustc-link-search=native={}", lib_dir.display());
+
+    if target_os == "windows" {
+        // Static link: no DLL to ship or to locate at load time.
+        println!("cargo:rustc-link-lib=static=ghostty-vt-static");
+        for sys in [
+            "ntdll", "kernel32", "advapi32", "ws2_32", "userenv", "bcrypt",
+        ] {
+            println!("cargo:rustc-link-lib=dylib={sys}");
+        }
+    } else {
+        println!("cargo:rustc-link-lib=static=ghostty-vt");
+        if target_os == "macos" {
+            println!("cargo:rustc-link-lib=dylib=c++");
+        }
+    }
+}
+
+fn platform_dir(os: &str) -> &'static str {
+    match os {
+        "windows" => "x86_64-windows",
+        "macos" => "macos",
+        "linux" => "linux",
+        other => panic!("unsupported target OS for libghostty-vt: {other}"),
+    }
+}
+
+/// Find the `lib/` directory of the install tree (release zips nest one extra folder).
+fn find_lib_dir(root: &Path) -> Option<PathBuf> {
+    let direct = root.join("lib");
+    if direct.is_dir() {
+        return Some(direct);
+    }
+    std::fs::read_dir(root)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|e| e.path().join("lib"))
+        .find(|p| p.is_dir())
+}
