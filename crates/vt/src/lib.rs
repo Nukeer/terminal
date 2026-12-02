@@ -654,15 +654,51 @@ impl Terminal {
         Ok(())
     }
 
-    /// Plain text of the visible screen, one line per row, trailing blanks trimmed.
-    /// Test and diagnostic helper; the renderer uses [`Terminal::snapshot`].
-    pub fn screen_text(&mut self) -> String {
-        let mut grid = GridSnapshot::default();
-        if self.snapshot(&mut grid).is_err() {
+    /// Set the default foreground, background and cursor colours (the colour scheme).
+    /// Takes effect on the next snapshot, which is a full one.
+    pub fn set_default_colors(&mut self, fg: Rgb, bg: Rgb) -> Result<(), VtError> {
+        let rgb = |c: Rgb| sys::GhosttyColorRgb {
+            r: c.r,
+            g: c.g,
+            b: c.b,
+        };
+        for (opt, c) in [
+            (sys::GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND, fg),
+            (sys::GHOSTTY_TERMINAL_OPT_COLOR_BACKGROUND, bg),
+            (sys::GHOSTTY_TERMINAL_OPT_COLOR_CURSOR, fg),
+        ] {
+            let v = rgb(c);
+            // SAFETY: valid terminal handle; the option reads one GhosttyColorRgb, copied.
+            check(unsafe { sys::ghostty_terminal_set(self.term, opt, (&raw const v).cast()) })?;
+        }
+        self.invalidate();
+        Ok(())
+    }
+
+    /// Title set by the shell (OSC 0/2); empty when none was set.
+    pub fn title(&self) -> String {
+        let mut s = sys::GhosttyString {
+            ptr: ptr::null(),
+            len: 0,
+        };
+        // SAFETY: valid terminal handle; the borrowed string is copied before any mutation.
+        let rc = unsafe {
+            sys::ghostty_terminal_get(
+                self.term,
+                sys::GHOSTTY_TERMINAL_DATA_TITLE,
+                (&raw mut s).cast(),
+            )
+        };
+        if rc != sys::GHOSTTY_SUCCESS || s.ptr.is_null() || s.len == 0 {
             return String::new();
         }
-        // The fresh snapshot above consumed the dirty flags; mark everything dirty again so
-        // the renderer's next snapshot is complete.
+        // SAFETY: `ptr..ptr+len` is valid until the next mutating call (none in between).
+        let bytes = unsafe { core::slice::from_raw_parts(s.ptr, s.len) };
+        String::from_utf8_lossy(bytes).into_owned()
+    }
+
+    /// Mark the whole screen dirty: the next snapshot rewrites every row.
+    pub fn invalidate(&mut self) {
         // SAFETY: valid render state handle.
         unsafe {
             let full = sys::GHOSTTY_RENDER_STATE_DIRTY_FULL;
@@ -672,6 +708,18 @@ impl Terminal {
                 (&raw const full).cast(),
             );
         }
+    }
+
+    /// Plain text of the visible screen, one line per row, trailing blanks trimmed.
+    /// Test and diagnostic helper; the renderer uses [`Terminal::snapshot`].
+    pub fn screen_text(&mut self) -> String {
+        let mut grid = GridSnapshot::default();
+        if self.snapshot(&mut grid).is_err() {
+            return String::new();
+        }
+        // The fresh snapshot above consumed the dirty flags; mark everything dirty again so
+        // the renderer's next snapshot is complete.
+        self.invalidate();
         let mut text = String::new();
         for row in &grid.rows {
             let mut line = String::new();

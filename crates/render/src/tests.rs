@@ -180,3 +180,37 @@ fn unchanged_frame_rebuilds_nothing_but_still_draws() {
     assert_eq!(first, second, "same grid, same pixels");
     assert_eq!(r.atlas.len(), atlas_after_first, "no glyph re-rasterized");
 }
+
+#[test]
+fn unfocused_cursor_is_an_outline() {
+    let Some(gpu) = gpu() else { return };
+    let mut r = Renderer::new(&gpu.device, &gpu.queue, FORMAT, Box::new(raster()));
+    let (cols, rows) = r.grid_size_for(W, H);
+    let mut term = Terminal::new(cols, rows, 0).unwrap();
+    term.feed(b"\x1b[2;3H"); // cursor on an empty cell (col 2, row 1)
+    let mut grid = GridSnapshot::default();
+    term.snapshot(&mut grid).unwrap();
+    term.invalidate();
+    let (fg, bg) = (grid.default_fg, grid.default_bg);
+    let rgb = |c: Rgb| [c.r, c.g, c.b];
+    let m = r.cell_metrics();
+    let p = r.padding();
+    let (x0, y0) = (p[0] as u32 + 2 * m.width, p[1] as u32 + m.height);
+    let (cx, cy) = cell_center(&r, 2, 1);
+
+    let solid = render(&gpu, &mut r, &mut term);
+    assert_eq!(pixel(&solid, cx, cy), rgb(fg), "focused: block cursor");
+
+    r.set_cursor_hollow(true);
+    let hollow = render(&gpu, &mut r, &mut term);
+    assert_eq!(
+        pixel(&hollow, cx, cy),
+        rgb(bg),
+        "unfocused: centre stays background"
+    );
+    assert_eq!(
+        pixel(&hollow, x0 + m.width / 2, y0),
+        rgb(fg),
+        "unfocused: top edge drawn"
+    );
+}

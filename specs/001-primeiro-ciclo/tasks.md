@@ -50,6 +50,15 @@ Each task touches one crate (plan §Workspace layout) and ends with its own comm
 - [ ] T6 — `app`: winit loop, reader thread, frame pacing, input encoding, scrollback,
   selection + clipboard (bracketed paste), notice line (`ux-design.md`). Makes
   `pty_roundtrip` green. Depends on T2–T5.
+  - 2026-12-02 Windows: `term.exe` opens a window running pwsh through ConPTY, renders its
+    output with the GPU renderer (screenshot checked), takes the title from OSC 2, draws the
+    hollow cursor when unfocused, and exits when the window closes. 10 app tests (key mapping,
+    Ctrl+C through the encoder, copy/paste chords, bracketed paste strips ESC, selection text
+    with wide characters, notice line) + vt 13 + render 11 green; clippy clean.
+    **Open**: typing in the live window not verified by a machine (keystroke injection was
+    abandoned: it types into whatever window has focus) — human check at the gate. Known
+    gaps: selection lives in viewport coordinates (cleared on scroll); mouse reporting to
+    applications and focus reporting are not wired; Linux/macOS untested until CI runs.
 - [ ] T7 — `bench`: corpus generator + checksum, throughput and latency harness, idle
   metrics; first green run committed as `bench/baseline.json`. Depends on T6.
 - [ ] T8 — Living docs: `docs/journeys/001-open-and-type.md` with screenshots from

@@ -158,3 +158,27 @@ fn scrollback_keeps_lines_and_viewport_scrolls() {
     t.scroll_to_bottom().unwrap();
     assert_eq!(line(&mut t, 0), "line6");
 }
+
+#[test]
+fn default_colors_reach_the_snapshot() {
+    let mut t = term();
+    let fg = Rgb { r: 1, g: 2, b: 3 };
+    let bg = Rgb {
+        r: 250,
+        g: 251,
+        b: 252,
+    };
+    t.set_default_colors(fg, bg).unwrap();
+    let mut g = GridSnapshot::default();
+    let d = t.snapshot(&mut g).unwrap();
+    assert!(d.full, "a scheme change repaints everything");
+    assert_eq!((g.default_fg, g.default_bg), (fg, bg));
+}
+
+#[test]
+fn osc_title_is_readable() {
+    let mut t = term();
+    assert_eq!(t.title(), "");
+    t.feed(b"\x1b]2;hello title\x07");
+    assert_eq!(t.title(), "hello title");
+}

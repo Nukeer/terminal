@@ -168,6 +168,8 @@ pub struct Renderer {
     rows: Vec<RowInstances>,
     clear: Rgb,
     last_cursor: Option<(u16, u16)>,
+    /// Unfocused window: outline the cursor cell instead of inverting it (`ux-design.md`).
+    cursor_hollow: bool,
     bg_count: u32,
     glyph_count: u32,
 }
@@ -334,6 +336,7 @@ impl Renderer {
             rows: Vec::new(),
             clear: Rgb::default(),
             last_cursor: None,
+            cursor_hollow: false,
             bg_count: 0,
             glyph_count: 0,
         };
@@ -352,6 +355,12 @@ impl Renderer {
 
     pub fn cell_metrics(&self) -> CellMetrics {
         self.metrics
+    }
+
+    /// Draw the cursor as an outline (window unfocused) instead of an inverted block.
+    /// Applied on the next `prepare`, which always rebuilds the cursor row.
+    pub fn set_cursor_hollow(&mut self, hollow: bool) {
+        self.cursor_hollow = hollow;
     }
 
     pub fn padding(&self) -> [f32; 2] {
@@ -438,19 +447,39 @@ impl Renderer {
             let span = if cell.width == Width::Wide { 2.0 } else { 1.0 };
             let (mut fg, mut bg) = (cell.fg, cell.bg);
             let at_cursor = cursor == Some((x as u16, y));
-            if cell.flags.has(CellFlags::INVERSE) ^ cell.flags.has(CellFlags::SELECTED) ^ at_cursor
+            let invert_cursor = at_cursor && !self.cursor_hollow;
+            if cell.flags.has(CellFlags::INVERSE)
+                ^ cell.flags.has(CellFlags::SELECTED)
+                ^ invert_cursor
             {
                 std::mem::swap(&mut fg, &mut bg);
             }
             if cell.flags.has(CellFlags::FAINT) {
                 fg = dim(fg);
             }
-            if bg != grid.default_bg || at_cursor {
+            if bg != grid.default_bg || invert_cursor {
                 out.bg.push(BgInstance {
                     cell: [col, rowf],
                     span: [span, 1.0],
                     color: rgba(bg),
                 });
+            }
+            if at_cursor && self.cursor_hollow {
+                // Four thin edges in the text colour.
+                let tw = 1.0 / m.width as f32;
+                let th = 1.0 / m.height as f32;
+                for (c, s) in [
+                    ([col, rowf], [span, th]),
+                    ([col, rowf + 1.0 - th], [span, th]),
+                    ([col, rowf], [tw, 1.0]),
+                    ([col + span - tw, rowf], [tw, 1.0]),
+                ] {
+                    out.bg.push(BgInstance {
+                        cell: c,
+                        span: s,
+                        color: rgba(grid.default_fg),
+                    });
+                }
             }
             if cell.flags.has(CellFlags::INVISIBLE) {
                 continue;

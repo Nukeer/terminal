@@ -11,7 +11,12 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
-# Used only by tests until the app loop lands (T6).
-[dev-dependencies]
+[dependencies]
 term-vt = { path = "../crates/vt" }
 term-pty = { path = "../crates/pty" }
+term-render = { path = "../crates/render" }
+term-config = { path = "../crates/config" }
+wgpu = "30"
+winit = "0.30"
+pollster = "1"
+arboard = { version = "3", default-features = false }
