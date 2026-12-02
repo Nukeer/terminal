@@ -81,6 +81,17 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
   - Corpus checksum gate: with the placeholder `0x0`, `full_corpus_matches_the_committed_checksum` failed (`left: 4725145314513656248, right: 0`) before the real value was committed (T7).
 - TAIL:gate — <awaits the human: review → this report → `scripts/promote-main.sh`>
 
+## CI (Continuous Integration) runs
+- 2026-12-02, run 46973675608 on `dev` (repository made public for the run, private again
+  right after: as a private repository the jobs never left the queue, most likely a
+  billing/minutes limit on the account):
+  - **windows-latest: success**: fetch + Zig build of libghostty-vt, fmt, release build,
+    clippy, all tests (GPU tests on the runner's adapter), benchmark and schema check.
+  - **ubuntu-latest, macos-latest: failure at `Fetch libghostty-vt`**: `Permission denied`.
+    The scripts were committed from Windows without the executable bit (100644). Fixed in
+    `da252e7` (100755). Linux and macOS have still not built anything; the next run is the
+    first real test there.
+
 ## Requirement coverage
 - FR1 (window running the default shell): ✅ Windows, observed in a live window and in screenshot 01 · ⏳ Unix.
 - FR2 (output → libghostty-vt → GPU): ✅ `pty_roundtrip`, render headless test, screenshots 02–03.
