@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "commit": "2cc107d8cf79",
+  "os": "macos",
+  "throughput_mbps": 56.239,
+  "latency_p50_ms": 0.868,
+  "latency_p99_ms": 1.568,
+  "idle_rss_mb": 389.734,
+  "idle_cpu_pct": 0.016,
+  "vt_throughput_mbps": 156.163,
+  "latency_pipeline_p50_ms": 0.832,
+  "latency_pipeline_p99_ms": 1.514,
+  "notes": "pipeline without window: pty child -> libghostty-vt -> snapshot -> wgpu offscreen (Metal Apple Paravirtual device). latency = key event to GPU frame finished, in-process; excludes compositor and display. idle = this process with an idle child; macOS rss is the peak (getrusage)"
+}
