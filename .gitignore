@@ -1,0 +1,12 @@
+# Rust build output
+/target/
+**/*.rs.bk
+
+# Local-only Claude settings (may hold secrets)
+.claude/settings.local.json
+
+# Editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
