@@ -75,7 +75,7 @@ jobs:
       # generated on the dev machine). Linux has no display: Xvfb plus software Vulkan, and a
       # CJK font for the wide-character scene. Committed by hand from the artifact.
       - if: runner.os == 'Linux'
-        run: sudo apt-get install -y xvfb fonts-noto-cjk
+        run: sudo apt-get install -y xvfb libxkbcommon-x11-0 fonts-noto-cjk
 
       - name: Screenshots
         if: runner.os != 'Windows'

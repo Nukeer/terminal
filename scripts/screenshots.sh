@@ -40,6 +40,8 @@ if [[ $WINDOWS == 1 ]]; then
   STYLE_CMD='Write-Host "`e[1mbold`e[0m `e[3mitalic`e[0m `e[4munderline`e[0m `e[38;2;255;140;0mtruecolor`e[0m `e[42m bg `e[0m 中文 ┌─┬─┐ █▓▒░"\r'
 else
   SHELL_CMD=(bash --norc --noprofile -i)
+  # macOS bash 3.2 otherwise opens with a three-line "default shell is now zsh" notice.
+  export BASH_SILENCE_DEPRECATION_WARNING=1
   ECHO_CMD='echo maestro-ok\r'
   STYLE_CMD="printf '\\\\e[1mbold\\\\e[0m \\\\e[3mitalic\\\\e[0m \\\\e[4munderline\\\\e[0m \\\\e[38;2;255;140;0mtruecolor\\\\e[0m \\\\e[42m bg \\\\e[0m 中文 ┌─┬─┐ █▓▒░\\\\n'\\r"
 fi
