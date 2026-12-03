@@ -71,7 +71,7 @@ impl Face {
 }
 
 /// Monospace families tried, in order, when the configured one is not installed.
-const MONOSPACE_FAMILIES: &[&str] = &[
+pub(crate) const MONOSPACE_FAMILIES: &[&str] = &[
     "Cascadia Mono",
     "Consolas",
     "Menlo",

@@ -1,8 +1,8 @@
 # Plan 001 — Performance-first terminal emulator: walking skeleton
 
 - **Spec**: `spec.md` (approved 2026-12-01) · **Lane**: full · **Date**: 2026-12-01
-- **Decisions**: ADR 0001 (libghostty-vt core), ADR 0002 (Rust + wgpu + winit),
-  ADR 0003 (benchmark as a CI gate) — `docs/adr/`.
+- **Decisions** (ADR = Architecture Decision Record): ADR 0001 (libghostty-vt core), ADR 0002 (Rust + wgpu + winit),
+  ADR 0003 (benchmark as a CI, Continuous Integration, gate) — `docs/adr/`.
 
 ## Constitution Check (governance/principles.md)
 

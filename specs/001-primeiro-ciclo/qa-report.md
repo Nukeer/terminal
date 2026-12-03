@@ -1,8 +1,10 @@
 # QA report 001 — Performance-first terminal emulator: walking skeleton
 
-- **Date**: 2026-12-02 · **Lane**: full · **Verdict**: green on Windows, Linux and macOS in
-  CI (Continuous Integration), review approve-with-fixes (fixes applied), security pass with
-  follow-ups. Awaits the human gate (live checks below); per-OS bench baselines still open.
+- **Date**: 2026-12-02, updated 2026-12-03 · **Lane**: full · **Verdict**: green on Windows,
+  Linux and macOS in CI (Continuous Integration; last run 47000975446), review
+  approve-with-fixes (fixes applied), security pass with follow-ups, live checks passed by
+  the human (2026-12-03). Conformance is red only on the minimum-cycle floors
+  (`achado-001-pisos-conformidade`) and the TAIL:gate line, which the human closes.
 
 ## Fitness functions (DoD, Definition of Done)
 Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see the commit that adds this report's TAIL evidence).
@@ -11,12 +13,12 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
 |---|---|---|
 | `cargo fmt --all -- --check` | exit 0 | ✅ exit 0 |
 | `cargo clippy --workspace --all-targets -- -D warnings` | exit 0 | ✅ exit 0 |
-| `cargo build --release --workspace` | exit 0 on the three OSes | ✅ Windows, Linux, macOS (CI run 46982645727) |
-| `cargo test --workspace` | exit 0, includes `pty_roundtrip` | ✅ Windows: 62 tests after the review fixes (vt-sys 2, vt 15, pty 5, config 4, render 11, app 19 + `pty_roundtrip` 1, bench 5) · ✅ Linux, macOS in CI run 46982645727 (render tests on llvmpipe/Vulkan and Metal) |
+| `cargo build --release --workspace` | exit 0 on the three OSes | ✅ Windows, Linux, macOS (CI runs 46982645727 and 47000975446) |
+| `cargo test --workspace` | exit 0, includes `pty_roundtrip` | ✅ Windows: 63 tests (vt-sys 2, vt 15, pty 5, config 4, render 12, app 19 + `pty_roundtrip` 1, bench 5) · ✅ Linux, macOS in CI runs 46982645727 and 47000975446 (render tests on llvmpipe/Vulkan and Metal) |
 | `cargo run -p term-bench --release -- --out bench/report.json` then `scripts/check-bench.sh` | the 5 keys present and numeric | ✅ Windows (`bench/baseline.json`) · ✅ Linux, macOS, Windows runners in CI (schema check) |
-| `scripts/check-bench.sh bench/report.json --against bench/baseline.json` | cycle 1 writes the baseline | ✅ baseline committed (Windows dev machine; CI baselines per OS still to record) |
+| `scripts/check-bench.sh bench/report.json --against bench/baseline.json` | cycle 1 writes the baseline | ✅ `bench/baseline.json` (Windows dev machine), `bench/baseline-ci-linux.json`, `bench/baseline-ci-macos.json` (CI run 46995305245) — T7 |
 | `scripts/screenshots.sh` | journey screenshots from the real build | ✅ Windows, 4 scenes · ✅ Linux, macOS, 4 scenes each, in CI run 47000975446 |
-| `scripts/check-conformance.sh 001` | green | ⏳ red only on the TAIL placeholders this report fills |
+| `scripts/check-conformance.sh 001` | green | ⚠️ red with the default floors (`achado-001-pisos-conformidade`: floors 42–67 come from the Maestro repository's history). With every `MAESTRO_MIN_CYCLE_*` floor at 1: red only on TAIL:gate. Promotion needs the human's explicit waiver of this row |
 
 ## Closing tail — the evidence
 <!-- One entry per non-n/a TAIL token. What was OBSERVED, never the intention restated. -->
@@ -47,8 +49,18 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
   - T7 ticked while the baseline is Windows-only → **unticked**.
   - Linux link may need a C++ runtime (`vt-sys/build.rs`); macOS CI may lack a Metal adapter
     → open, only a CI run can answer; recorded under the pending gate.
+  - **Delta review, 2026-12-03**: `review` agent, fresh context, read-only over
+    `git diff 9717ac5..24db92e` (everything after the review fixes: CI, `build.rs`, `openpty`,
+    font fallback, bench scheduling, scripts, docs). Verdict **approve-with-fixes**, no code
+    bug. (1) Out-of-date claims in this report about T7/T8 → **fixed** (header, DoD rows,
+    FR1, FR9, Pending gate). (2) Two failed CI runs missing from the log → **added**. (3) No
+    test for the new font fallback chain → **test added**,
+    `font_fallback_reports_only_a_missing_named_family`; mutation: missing-family report
+    disabled → failed (`left: None, right: Some("No Such Family 7c1e")`); restored, green.
+    (4) No automated guard for the bench scheduling fix (checked by hand with a 60 ms sleep)
+    → **open**, cycle 002, under the retrospective's proposed degradation rule.
 - TAIL:security — `security` agent, read-only, same diff (2026-12-02). No secrets found
-  (regex scan; gitleaks/trufflehog not installed). FFI layouts and constants checked against
+  (regex scan; gitleaks/trufflehog not installed). FFI (Foreign Function Interface) layouts and constants checked against
   the C headers: all match. Verdict **pass with follow-ups**; risk class local and
   reversible (one desktop process, no network, no privilege boundary).
   - Query flood (`cat` of 100k `ESC[6n`) could hang the window (medium) → **fixed** with the
@@ -91,6 +103,10 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
     The scripts were committed from Windows without the executable bit (100644). Fixed in
     `da252e7` (100755). Linux and macOS have still not built anything; the next run is the
     first real test there.
+- 2026-12-02, run 46977571135 on `ddbb296`: ubuntu failed at Test (no monospace font the
+  renderer could find: fontdb's generic family means "Courier New"); macos failed at Build
+  (`openpty` takes `*mut` termios/winsize there). Fixed in `16374b1` (known-family list,
+  then any monospaced face; mutable pointers).
 - 2026-12-02, run 46980576193 on `16374b1`: ubuntu failed at clippy (`unnecessary_mut_passed` on
   `openpty`'s winsize); macos failed only the `term-vt-sys` test: `dyld: Library not loaded:
   @rpath/libghostty-vt.1.dylib` — ld64 picked the shared library next to the static archive.
@@ -100,7 +116,7 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
   right after. Bench reports from the runners (artifacts; shared virtual machines, so not
   yet baselines):
 
-  | Runner | Through pty MiB/s | Latency p50 / p99 ms | Emulator alone MiB/s | Idle RSS MiB | Idle CPU % | GPU |
+  | Runner | Through pty MiB/s | Latency p50 / p99 ms | Emulator alone MiB/s | Idle RSS (resident set size) MiB | Idle CPU % | GPU (graphics processor) |
   |---|---|---|---|---|---|---|
   | ubuntu | 52.2 | 0.69 / 0.99 | 153.9 | 115.4 | 0.03 | llvmpipe (software Vulkan) |
   | macos | 61.3 | 1.27 / 2.27 | 162.3 | 389.7 (peak) | 0.01 | Metal, paravirtual |
@@ -122,6 +138,11 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
   ubuntu 152.0, macos 156.2, unchanged. Also:
   the pty throughput on that runner (3.9 MiB/s) is also bounded by those frames, so
   software-GPU runners are not fit as performance baselines.
+- 2026-12-03, run 46999605548 on `89c7c76`: ubuntu failed at the new Screenshots step
+  (`Library libxkbcommon-x11.so could not be loaded` under Xvfb); macos produced its four
+  scenes, with bash 3.2's three-line zsh notice on top. Fixed in `47ddaa6`.
+- 2026-12-03, **run 47000975446 on `47ddaa6`: success on all three OSes**, including the
+  screenshots on Linux (Xvfb, software Vulkan) and macOS (Metal) — T8.
 
 ## Retrospective (prepared 2026-12-02, for the human to confirm)
 Material from `scripts/retro.sh` and `scripts/check-retro.sh`, plus this cycle's history.
@@ -156,19 +177,27 @@ Findings recorded in `docs/records/decisoes.jsonl`:
 - `achado-001-gate-ci-ruido`, **open, for cycle 002**. The 10 % CI gate fails on noise
   between two runs on shared runners (T7 note). ADR 0004 needs a successor.
 
+### Repository visibility (an outward-facing action)
+The repository was made public so CI could run on the free tier. Every change of visibility
+was asked for by the human in chat (2026-12-02): "coloque o repo como publico, rode o actions
+e prive-o novamente"; then "deixar o repo publico, e apos funcionar tudo deixamos privado";
+then "rode as run somente no free ate terminarmos tudo". Since then the repository stays
+public until the human says the work is finished.
+
 ## Requirement coverage
-- FR1 (window running the default shell): ✅ Windows, observed in a live window and in screenshot 01 · ✅ Unix pty spawn in CI · ⚠️ no live window on Unix yet.
+- FR1 (window running the default shell): ✅ Windows, observed in a live window and in screenshot 01 · ✅ Unix pty spawn in CI · ✅ the real window opens and renders the shell on Linux (Xvfb) and macOS, screenshots 01–04 from CI run 47000975446 · ⚠️ no live input on Unix (human check was on Windows).
 - FR2 (output → libghostty-vt → GPU): ✅ `pty_roundtrip`, render headless test, screenshots 02–03.
-- FR3 (key encoding): ✅ vt encoder tests (arrows by cursor-key mode, Ctrl+C) and app key-mapping tests. ⚠️ Typing in the live window was not machine-verified: keystroke injection was abandoned because it types into whatever window has focus. Human check at the gate.
-- FR4 (resize): ✅ vt `resize_reports_full_damage`, pty resize test; ⚠️ "no corrupted frame" during a live drag-resize is a human check.
-- FR5 (styles, wide characters, box drawing): ✅ vt and render tests, screenshot 03. ⚠️ Combining marks and colour emoji are known gaps (CHANGELOG).
-- FR6 (scrollback, wheel): ✅ vt scrollback test; wheel and Shift+PageUp wired. ⚠️ Not exercised in the live window (journey H3).
-- FR7 (clipboard, bracketed paste): ✅ paste tests (ESC stripped inside the bracket), selection-text tests. ⚠️ Live check at the gate.
+- FR3 (key encoding): ✅ vt encoder tests (arrows by cursor-key mode, Ctrl+C) and app key-mapping tests. ✅ Typing in the live window checked by the human on Windows, 2026-12-03 (no machine check: keystroke injection types into whatever window has focus).
+- FR4 (resize): ✅ vt `resize_reports_full_damage`, pty resize test; ✅ live drag-resize checked by the human on Windows, 2026-12-03.
+- FR5 (styles, wide characters, box drawing): ✅ vt and render tests, screenshot 03 on three OSes; box drawing is procedural and fills the cell (`boxdraw.rs`), so arms meet the cell edges (journey H10, retracted). ⚠️ Combining marks and colour emoji are known gaps (CHANGELOG).
+- FR6 (scrollback, wheel): ✅ vt scrollback test; wheel and Shift+PageUp wired. ✅ wheel and Shift+PageUp checked by the human in the live window, 2026-12-03 (journey H3).
+- FR7 (clipboard, bracketed paste): ✅ paste tests (ESC stripped inside the bracket), selection-text tests. ✅ select, copy (Ctrl+Shift+C) and paste (Ctrl+Shift+V) checked by the human in the live window, 2026-12-03.
 - FR8 (config with visible warning): ✅ config table tests, notice tests, screenshot 04 (two defects found and fixed there).
-- FR9 (benchmark harness): ✅ Windows report and baseline · ✅ reports from CI on three OSes (baselines per OS open).
+- FR9 (benchmark harness): ✅ Windows report and baseline · ✅ reports from CI on three OSes and per-OS baselines (T7).
 
 ## Pending gate
-- dev → main promotion awaits human approval. CI is green on the three OSes (run
-  46982645727). Still before it: the live checks above (typing, resize, scroll, select, copy,
-  paste). Open and recorded: per-OS baselines (T7), the Windows-runner bench anomaly,
-  Linux/macOS screenshots (T8).
+- dev → main promotion awaits human approval. Done: CI green on the three OSes (last run
+  47000975446), per-OS baselines (T7), Linux/macOS screenshots (T8), the Windows-runner bench
+  anomaly (a bench bug, fixed), live checks (2026-12-03, human: "funcionou"). Guardian
+  verdict 2026-12-03: PASS-WITH-CONDITIONS; the conditions and what was done with them are
+  under TAIL:gate. Still needed from the human: the waiver of the conformance row.

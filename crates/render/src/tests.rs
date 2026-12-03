@@ -214,3 +214,34 @@ fn unfocused_cursor_is_an_outline() {
         "unfocused: top edge drawn"
     );
 }
+
+/// The font fallback chain that replaced fontdb's generic family (it broke Linux CI): an
+/// unknown family falls back and is reported, "monospace" falls back silently, and an
+/// installed family is used as asked. The reported name drives the app's notice line (FR8).
+#[test]
+fn font_fallback_reports_only_a_missing_named_family() {
+    let mut db = fontdb::Database::new();
+    db.load_system_fonts();
+
+    let unknown = SwashRasterizer::from_db(&db, "No Such Family 7c1e", 12.0, 1.0)
+        .expect("falls back to an installed monospace face");
+    assert_eq!(unknown.missing_family(), Some("No Such Family 7c1e"));
+
+    let generic = SwashRasterizer::from_db(&db, "monospace", 12.0, 1.0)
+        .expect("generic name resolves to an installed monospace face");
+    assert_eq!(
+        generic.missing_family(),
+        None,
+        "generic name is not 'missing'"
+    );
+
+    let installed = crate::raster::MONOSPACE_FAMILIES
+        .iter()
+        .find(|f| {
+            db.faces()
+                .any(|face| face.families.iter().any(|(n, _)| n == *f))
+        })
+        .expect("CI and dev machines have one of the known monospace families");
+    let named = SwashRasterizer::from_db(&db, installed, 12.0, 1.0).unwrap();
+    assert_eq!(named.missing_family(), None, "{installed} is installed");
+}

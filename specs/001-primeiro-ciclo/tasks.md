@@ -54,7 +54,7 @@ Each task touches one crate (plan §Workspace layout) and ends with its own comm
     the headless test fail; restored, green. Known gaps (later cycles): combining marks beyond
     the base codepoint are not drawn; colour emoji render as coverage only; all rows are
     re-uploaded each frame (instances rebuilt only for damaged rows).
-- [ ] T6 — `app`: winit loop, reader thread, frame pacing, input encoding, scrollback,
+- [x] T6 — `app`: winit loop, reader thread, frame pacing, input encoding, scrollback,
   selection + clipboard (bracketed paste), notice line (`ux-design.md`). Makes
   `pty_roundtrip` green. Depends on T2–T5.
   - 2026-12-02 Windows: `term.exe` opens a window running pwsh through ConPTY, renders its
@@ -66,6 +66,9 @@ Each task touches one crate (plan §Workspace layout) and ends with its own comm
     abandoned: it types into whatever window has focus) — human check at the gate. Known
     gaps: selection lives in viewport coordinates (cleared on scroll); mouse reporting to
     applications and focus reporting are not wired; Linux/macOS untested until CI runs.
+  - 2026-12-03 human live check on Windows: typing, drag-resize, wheel and Shift+PageUp
+    scroll, mouse selection, Ctrl+Shift+C copy, Ctrl+Shift+V paste — "funcionou". Linux and
+    macOS: the window opens and renders in CI (screenshots, T8); no live input there. Ticked.
 - [x] T7 — `bench`: corpus generator + checksum, throughput and latency harness, idle
   metrics; first green run committed as `bench/baseline.json`. Depends on T6.
   - 2026-12-02 Windows (RTX 2060, Vulkan): `term-bench` writes `bench/report.json`; the
@@ -110,7 +113,7 @@ Each task touches one crate (plan §Workspace layout) and ends with its own comm
     Ubuntu, Metal on macOS) and uploads the scenes; committed under `img/001/linux/` and
     `img/001/macos/` from run 47000975446. Two CI fixes on the way (`libxkbcommon-x11` for
     the window under Xvfb; macOS bash's zsh notice silenced). New findings H10 (box drawing
-    sits low in the cell, all OSes) and H11 (the notice hides the only prompt line) for
+    sits low in the cell — retracted on 2026-12-03, a misread top edge) and H11 (the notice hides the only prompt line) for
     cycle 2. Ticked; H3 stays with the human gate.
 
 ## Closing tail — MANDATORY, one line each, never delete

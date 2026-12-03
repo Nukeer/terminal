@@ -23,7 +23,8 @@ None — this is the first screen; the catalogue starts here.
 ## Mandatory states
 
 - [x] **Empty** — shell starting: background plus cursor; no splash screen
-- [x] **Loading** — none beyond the above; first frame must appear < 200 ms after launch target
+- [ ] **Loading** — none beyond the above; first frame must appear < 200 ms after launch target
+  (unticked 2026-12-03: nothing measures time to first frame yet — cycle 2 bench metric)
 - [x] **Error** — shell failed to start or config invalid: notice line with what happened and
   the path to fix (e.g. `config.toml line 4: size 200 out of range 6–72, using 13`)
 - [ ] **No permission** — not applicable (no permission model)
