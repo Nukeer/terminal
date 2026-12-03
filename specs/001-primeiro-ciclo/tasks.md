@@ -125,4 +125,5 @@ Each task touches one crate (plan §Workspace layout) and ends with its own comm
   PTY spawn/command handling, config parsing, downloaded libghostty-vt checksum)
 - [x] TAIL:mutation — every gate created or changed here, broken on purpose and seen refusing
   (`check-bench.sh` with a missing key; `pty_roundtrip` with a wrong expected string)
-- [ ] TAIL:gate — DoD green -> guardian verdict -> human merge gate (not delegable)
+- [x] TAIL:gate — DoD green -> guardian verdict -> human merge gate (not delegable) — 2026-12-03,
+  approved by the human with the conformance-floor waiver; evidence in `qa-report.md`

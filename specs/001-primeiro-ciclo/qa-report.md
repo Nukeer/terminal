@@ -91,7 +91,18 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
   - `check-bench.sh --against`, idle CPU 0.31 → 3.0 % (above the new noise floor) →
     `✗ regression above 10 % in: idle_cpu_pct`, exit 1.
   - Corpus checksum gate: with the placeholder `0x0`, `full_corpus_matches_the_committed_checksum` failed (`left: 4725145314513656248, right: 0`) before the real value was committed (T7).
-- TAIL:gate — <awaits the human: review → this report → `scripts/promote-main.sh`>
+- TAIL:gate — 2026-12-03, human gate **approved**: "Waive and promote".
+  - Live checks by the human on Windows (typing, drag-resize, wheel and Shift+PageUp, select,
+    Ctrl+Shift+C, Ctrl+Shift+V): "funcionou".
+  - Guardian (`process-guardian` agent, fresh context): **PASS-WITH-CONDITIONS**. C1 live
+    check recorded, T6 ticked · C2 report brought up to date, H10 retracted · C3 first-frame
+    target unticked in `ux-design.md` · C4 delta review `9717ac5..24db92e`, approve-with-fixes,
+    fixes applied (see TAIL:review) · C5 visibility approvals quoted under "Repository
+    visibility" · C6 **waived by the human**: `plan.md`'s "`check-conformance.sh 001` green"
+    is accepted red on the default minimum-cycle floors (`achado-001-pisos-conformidade`);
+    with every floor at 1 it is green · C7 acronyms expanded.
+  - CI green on the three OSes (last run 47000975446). Promotion: `scripts/promote-main.sh`,
+    which records `gate-main-<sha>` in `docs/records/decisoes.jsonl`.
 
 ## CI (Continuous Integration) runs
 - 2026-12-02, run 46973675608 on `dev` (repository made public for the run, private again
@@ -196,8 +207,9 @@ public until the human says the work is finished.
 - FR9 (benchmark harness): ✅ Windows report and baseline · ✅ reports from CI on three OSes and per-OS baselines (T7).
 
 ## Pending gate
-- dev → main promotion awaits human approval. Done: CI green on the three OSes (last run
+- dev → main promotion approved by the human on 2026-12-03. Done: CI green on the three OSes (last run
   47000975446), per-OS baselines (T7), Linux/macOS screenshots (T8), the Windows-runner bench
   anomaly (a bench bug, fixed), live checks (2026-12-03, human: "funcionou"). Guardian
   verdict 2026-12-03: PASS-WITH-CONDITIONS; the conditions and what was done with them are
-  under TAIL:gate. Still needed from the human: the waiver of the conformance row.
+  under TAIL:gate. The human waived the conformance row and approved the promotion
+  (2026-12-03).
