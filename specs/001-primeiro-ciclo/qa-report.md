@@ -15,7 +15,7 @@ Run on Windows 11, Rust 1.100.1 (MSVC), 2026-12-02, after the review fixes (see 
 | `cargo test --workspace` | exit 0, includes `pty_roundtrip` | ✅ Windows: 62 tests after the review fixes (vt-sys 2, vt 15, pty 5, config 4, render 11, app 19 + `pty_roundtrip` 1, bench 5) · ✅ Linux, macOS in CI run 46982645727 (render tests on llvmpipe/Vulkan and Metal) |
 | `cargo run -p term-bench --release -- --out bench/report.json` then `scripts/check-bench.sh` | the 5 keys present and numeric | ✅ Windows (`bench/baseline.json`) · ✅ Linux, macOS, Windows runners in CI (schema check) |
 | `scripts/check-bench.sh bench/report.json --against bench/baseline.json` | cycle 1 writes the baseline | ✅ baseline committed (Windows dev machine; CI baselines per OS still to record) |
-| `scripts/screenshots.sh` | journey screenshots from the real build | ✅ Windows, 4 scenes · ⏳ Linux, macOS |
+| `scripts/screenshots.sh` | journey screenshots from the real build | ✅ Windows, 4 scenes · ✅ Linux, macOS, 4 scenes each, in CI run 47000975446 |
 | `scripts/check-conformance.sh 001` | green | ⏳ red only on the TAIL placeholders this report fills |
 
 ## Closing tail — the evidence
